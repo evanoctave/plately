@@ -30,6 +30,13 @@ describe('estimateToFood', () => {
     expect(n.protein).toBeCloseTo(30, 1);
   });
 
+  it('round-trips a portion that does not divide evenly', () => {
+    const e = makeEstimate({ grams: 333 });
+    const n = nutritionForGrams(estimateToFood(e), e.grams);
+    expect(n.calories).toBeCloseTo(400, 1);
+    expect(n.protein).toBeCloseTo(30, 1);
+  });
+
   it('uses the estimated grams as the serving size', () => {
     const food = estimateToFood(makeEstimate({ grams: 340 }));
     expect(food.servingGrams).toBe(340);

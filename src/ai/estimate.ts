@@ -17,7 +17,7 @@ export const AI_FOOD_CATEGORY = 'AI estimate';
 const NUTRIENT_KEYS = Object.keys(ZERO_NUTRITION) as (keyof Nutrition)[];
 
 export function estimateToFood(estimate: AiEstimate): FoodItem {
-  const grams = estimate.grams > 0 ? estimate.grams : 100;
+  const grams = Number.isFinite(estimate.grams) && estimate.grams > 0 ? estimate.grams : 100;
   const factor = 100 / grams;
 
   const per100g = { ...ZERO_NUTRITION };
