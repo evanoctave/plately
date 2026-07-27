@@ -1,0 +1,55 @@
+import { estimateToFood, AI_FOOD_CATEGORY } from '../estimate';
+import { ZERO_NUTRITION } from '../../data/nutrients';
+import { nutritionForGrams } from '../../utils/nutrition';
+import type { AiEstimate } from '../types';
+
+function makeEstimate(over: Partial<AiEstimate> = {}): AiEstimate {
+  return {
+    foodName: 'Grilled chicken salad',
+    grams: 200,
+    confidence: 0.8,
+    provider: 'openai',
+    model: 'gpt-4o-mini',
+    nutrition: { ...ZERO_NUTRITION, calories: 400, protein: 30, sodium: 600 },
+    ...over,
+  };
+}
+
+describe('estimateToFood', () => {
+  it('derives per-100g values from the estimated portion', () => {
+    const food = estimateToFood(makeEstimate());
+    expect(food.per100g.calories).toBe(200);
+    expect(food.per100g.protein).toBe(15);
+    expect(food.per100g.sodium).toBe(300);
+  });
+
+  it('round-trips back to the original portion nutrition', () => {
+    const e = makeEstimate();
+    const n = nutritionForGrams(estimateToFood(e), e.grams);
+    expect(n.calories).toBeCloseTo(400, 1);
+    expect(n.protein).toBeCloseTo(30, 1);
+  });
+
+  it('uses the estimated grams as the serving size', () => {
+    const food = estimateToFood(makeEstimate({ grams: 340 }));
+    expect(food.servingGrams).toBe(340);
+    expect(food.servingLabel).toBe('AI estimate (340 g)');
+  });
+
+  it('carries the food name and marks the category', () => {
+    const food = estimateToFood(makeEstimate());
+    expect(food.name).toBe('Grilled chicken salad');
+    expect(food.category).toBe(AI_FOOD_CATEGORY);
+  });
+
+  it('has an empty id so callers cannot mistake it for a catalog food', () => {
+    expect(estimateToFood(makeEstimate()).id).toBe('');
+  });
+
+  it('falls back to 100 g rather than dividing by zero', () => {
+    const food = estimateToFood(makeEstimate({ grams: 0 }));
+    expect(food.servingGrams).toBe(100);
+    expect(Number.isFinite(food.per100g.calories)).toBe(true);
+    expect(food.per100g.calories).toBe(400);
+  });
+});
