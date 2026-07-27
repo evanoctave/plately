@@ -42,6 +42,9 @@ describe('openai.analyze', () => {
     expect(url).toBe('https://api.openai.com/v1/chat/completions');
     expect(init.method).toBe('POST');
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer sk-test');
+    // The key belongs in the header and nowhere else — not the URL, not the body.
+    expect(url).not.toContain('sk-test');
+    expect(init.body as string).not.toContain('sk-test');
   });
 
   it('sends the image as a base64 data URL', async () => {
