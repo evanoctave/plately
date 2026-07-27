@@ -12,8 +12,14 @@ import type { Palette } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
 import { getFood } from '../data/catalog';
 import { addCustomFood } from '../db/customFoods';
-import { estimateToFood, AI_FOOD_CATEGORY } from '../ai/estimate';
-import { PROVIDER_LABELS } from '../ai/types';
+import {
+  estimateToFood,
+  componentScale,
+  perHundredGrams,
+  totalNutrition,
+  AI_FOOD_CATEGORY,
+} from '../ai/estimate';
+import { PROVIDER_LABELS, type AiComponent } from '../ai/types';
 import { isFavorite, toggleFavorite } from '../db/favorites';
 import { nutritionForGrams } from '../utils/nutrition';
 import { fmt, fmtInt } from '../utils/format';
@@ -22,6 +28,14 @@ import { dayKey } from '../utils/date';
 import type { RootStackScreenProps } from '../navigation/types';
 
 const STEP_OPTIONS = [0.5, 1, 1.5, 2];
+
+// Stable identity so the component memos below don't re-run every render.
+const NO_COMPONENTS: AiComponent[] = [];
+
+/** Two decimals, unpadded — "0.75 cup" rather than fmt's rounded "0.8 cup". */
+function fmtAmount(value: number): string {
+  return String(Math.round(value * 100) / 100);
+}
 
 export function ConfirmFoodScreen({ route, navigation }: RootStackScreenProps<'ConfirmFood'>) {
   const p = useTheme();
@@ -38,6 +52,15 @@ export function ConfirmFoodScreen({ route, navigation }: RootStackScreenProps<'C
   const suggestedGrams = 'suggestedGrams' in params ? params.suggestedGrams : undefined;
   const [grams, setGrams] = useState(suggestedGrams ?? food?.servingGrams ?? 100);
   const [name, setName] = useState(food?.name ?? '');
+
+  // When the model broke the plate down, each food is re-portioned on its own
+  // and the totals are their sum — the single whole-plate stepper cannot
+  // express "more rice, same chicken", so it steps aside.
+  const components = estimate?.components ?? NO_COMPONENTS;
+  const scales = useMemo(() => components.map(componentScale), [components]);
+  const [componentGrams, setComponentGrams] = useState(() => components.map((c) => c.grams));
+  const itemized = components.length > 0;
+
   const [favorite, setFavorite] = useState(false);
   const [savedAsCustom, setSavedAsCustom] = useState(false);
 
@@ -56,10 +79,10 @@ export function ConfirmFoodScreen({ route, navigation }: RootStackScreenProps<'C
     setFavorite(await toggleFavorite(catalogId));
   };
 
-  const nutrition = useMemo(
-    () => (food ? nutritionForGrams(food, grams) : null),
-    [food, grams],
-  );
+  const nutrition = useMemo(() => {
+    if (itemized) return totalNutrition(components, componentGrams);
+    return food ? nutritionForGrams(food, grams) : null;
+  }, [itemized, components, componentGrams, food, grams]);
 
   if (!food || !nutrition) {
     return (
@@ -71,9 +94,21 @@ export function ConfirmFoodScreen({ route, navigation }: RootStackScreenProps<'C
   }
 
   const servings = grams / food.servingGrams;
+  const totalGrams = itemized ? componentGrams.reduce((sum, g) => sum + g, 0) : grams;
 
   const setServings = (mult: number) => setGrams(Math.round(food.servingGrams * mult));
   const nudge = (delta: number) => setGrams((g) => Math.max(5, Math.round(g + delta)));
+
+  // Floors at one step so a food can never reach zero or go negative. Grams stay
+  // unrounded to keep the displayed amount on exact unit boundaries.
+  const nudgeComponent = (index: number, direction: number) =>
+    setComponentGrams((prev) =>
+      prev.map((g, i) => {
+        if (i !== index) return g;
+        const step = scales[i]?.stepGrams ?? 10;
+        return Math.max(step, g + direction * step);
+      }),
+    );
 
   const resolvedName = () => name.trim() || food?.name || 'Meal';
 
@@ -83,7 +118,7 @@ export function ConfirmFoodScreen({ route, navigation }: RootStackScreenProps<'C
       day: dayKey(),
       foodId: catalogId,
       name: estimate ? resolvedName() : (food?.name ?? ''),
-      grams,
+      grams: totalGrams,
       photoUri: photoUri ?? null,
       source,
       nutrition,
@@ -96,9 +131,11 @@ export function ConfirmFoodScreen({ route, navigation }: RootStackScreenProps<'C
     await addCustomFood({
       name: resolvedName(),
       category: AI_FOOD_CATEGORY,
-      servingGrams: grams,
-      servingLabel: `${fmtInt(grams)} g`,
-      per100g: food.per100g,
+      servingGrams: totalGrams,
+      servingLabel: `${fmtInt(totalGrams)} g`,
+      // Re-portioning a component changes the mix, so the per-100g profile has
+      // to come from what is on screen, not from the model's original estimate.
+      per100g: itemized ? perHundredGrams(nutrition, totalGrams) : food.per100g,
     });
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setSavedAsCustom(true);
@@ -147,35 +184,74 @@ export function ConfirmFoodScreen({ route, navigation }: RootStackScreenProps<'C
         )}
       </View>
 
-      <Card style={styles.portionCard}>
-        <SectionTitle>Portion</SectionTitle>
-        <View style={styles.gramRow}>
-          <Pressable onPress={() => nudge(-10)} style={styles.stepBtn} accessibilityLabel="Decrease grams">
-            <Ionicons name="remove" size={22} color={p.text} />
-          </Pressable>
-          <View style={styles.gramDisplay}>
-            <Text style={styles.gramValue}>{fmtInt(grams)} g</Text>
-            <Text style={styles.gramServings}>{fmt(servings)}× {food.servingLabel}</Text>
-          </View>
-          <Pressable onPress={() => nudge(10)} style={styles.stepBtn} accessibilityLabel="Increase grams">
-            <Ionicons name="add" size={22} color={p.text} />
-          </Pressable>
-        </View>
-        <View style={styles.quickRow}>
-          {STEP_OPTIONS.map((mult) => {
-            const active = Math.abs(servings - mult) < 0.01;
+      {itemized ? (
+        <Card style={styles.portionCard}>
+          <SectionTitle>What&apos;s on the plate</SectionTitle>
+          {components.map((component, i) => {
+            const scale = scales[i];
+            const current = componentGrams[i] ?? component.grams;
+            const factor = component.grams > 0 ? current / component.grams : 0;
             return (
-              <Pressable
-                key={mult}
-                onPress={() => setServings(mult)}
-                style={[styles.quickChip, active && styles.quickChipActive]}
-              >
-                <Text style={[styles.quickChipText, active && styles.quickChipTextActive]}>{mult}×</Text>
-              </Pressable>
+              <View key={`${component.name}-${i}`} style={styles.componentRow}>
+                <View style={styles.componentText}>
+                  <Text style={styles.componentName} numberOfLines={2}>{component.name}</Text>
+                  <Text style={styles.componentMeta}>
+                    {scale ? `${fmtAmount(current / scale.gramsPerUnit)} ${scale.unit}` : `${fmtInt(current)} g`}
+                    {scale && scale.unit !== 'g' ? ` · ${fmtInt(current)} g` : ''}
+                    {' · '}
+                    {fmtInt(component.nutrition.calories * factor)} kcal
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => nudgeComponent(i, -1)}
+                  style={styles.componentStepBtn}
+                  accessibilityLabel={`Less ${component.name}`}
+                >
+                  <Ionicons name="remove" size={20} color={p.text} />
+                </Pressable>
+                <Pressable
+                  onPress={() => nudgeComponent(i, 1)}
+                  style={styles.componentStepBtn}
+                  accessibilityLabel={`More ${component.name}`}
+                >
+                  <Ionicons name="add" size={20} color={p.text} />
+                </Pressable>
+              </View>
             );
           })}
-        </View>
-      </Card>
+          <Text style={styles.componentTotal}>Total {fmtInt(totalGrams)} g</Text>
+        </Card>
+      ) : (
+        <Card style={styles.portionCard}>
+          <SectionTitle>Portion</SectionTitle>
+          <View style={styles.gramRow}>
+            <Pressable onPress={() => nudge(-10)} style={styles.stepBtn} accessibilityLabel="Decrease grams">
+              <Ionicons name="remove" size={22} color={p.text} />
+            </Pressable>
+            <View style={styles.gramDisplay}>
+              <Text style={styles.gramValue}>{fmtInt(grams)} g</Text>
+              <Text style={styles.gramServings}>{fmt(servings)}× {food.servingLabel}</Text>
+            </View>
+            <Pressable onPress={() => nudge(10)} style={styles.stepBtn} accessibilityLabel="Increase grams">
+              <Ionicons name="add" size={22} color={p.text} />
+            </Pressable>
+          </View>
+          <View style={styles.quickRow}>
+            {STEP_OPTIONS.map((mult) => {
+              const active = Math.abs(servings - mult) < 0.01;
+              return (
+                <Pressable
+                  key={mult}
+                  onPress={() => setServings(mult)}
+                  style={[styles.quickChip, active && styles.quickChipActive]}
+                >
+                  <Text style={[styles.quickChipText, active && styles.quickChipTextActive]}>{mult}×</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </Card>
+      )}
 
       <Card>
         <View style={styles.calRow}>
@@ -267,6 +343,21 @@ function makeStyles(p: Palette) {
       borderColor: p.border,
     },
     portionCard: { gap: spacing.sm },
+    componentRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    componentText: { flex: 1 },
+    componentName: { color: p.text, fontSize: font.size.md, fontFamily: font.family.uiSemibold },
+    componentMeta: { color: p.textMuted, fontSize: font.size.sm, fontFamily: font.family.mono, marginTop: 2 },
+    componentStepBtn: {
+      width: 40, height: 40, borderRadius: radius.md, backgroundColor: p.surfaceAlt,
+      alignItems: 'center', justifyContent: 'center',
+    },
+    componentTotal: {
+      color: p.textFaint,
+      fontSize: font.size.sm,
+      fontFamily: font.family.mono,
+      textAlign: 'right',
+      marginTop: spacing.xs,
+    },
     gramRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     stepBtn: {
       width: 48, height: 48, borderRadius: radius.md, backgroundColor: p.surfaceAlt,

@@ -62,14 +62,21 @@ export function totalNutrition(components: AiComponent[], grams: number[]): Nutr
   return total;
 }
 
-export function estimateToFood(estimate: AiEstimate): FoodItem {
-  const grams = Number.isFinite(estimate.grams) && estimate.grams > 0 ? estimate.grams : 100;
+/** Rebases portion nutrition onto the per-100g scale every FoodItem stores. */
+export function perHundredGrams(nutrition: Nutrition, portionGrams: number): Nutrition {
+  const grams = Number.isFinite(portionGrams) && portionGrams > 0 ? portionGrams : 100;
   const factor = 100 / grams;
 
   const per100g = { ...ZERO_NUTRITION };
   for (const key of NUTRIENT_KEYS) {
-    per100g[key] = estimate.nutrition[key] * factor;
+    per100g[key] = nutrition[key] * factor;
   }
+  return per100g;
+}
+
+export function estimateToFood(estimate: AiEstimate): FoodItem {
+  const grams = Number.isFinite(estimate.grams) && estimate.grams > 0 ? estimate.grams : 100;
+  const per100g = perHundredGrams(estimate.nutrition, grams);
 
   return {
     id: '',
