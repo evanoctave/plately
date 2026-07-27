@@ -7,8 +7,10 @@ language, what the app does and does not do with your information.
 
 ## The short version
 
-- **Your photos never leave your device.** Food recognition runs entirely
-  on-device, always.
+- **Your photos stay on your device unless you turn on AI analysis.** Food
+  recognition runs on-device by default. If you add your own AI provider API
+  key in Settings, the meal photo is sent to that provider — and only to that
+  provider — for analysis.
 - **The app works fully without an account, and we collect nothing in that
   mode.** Your food diary stays only on your device.
 - **An account and cloud sync are optional and opt-in.** If you choose to sign
@@ -23,12 +25,16 @@ language, what the app does and does not do with your information.
      number to Open Food Facts (a free, open product database).
   3. If you subscribe to **EvoEat+**, the purchase is processed by Apple and
      our subscription provider (RevenueCat); we never see your card details.
+  4. If you add your own **AI provider API key**, the meal photo you analyze is
+     sent directly from your device to that provider (OpenAI, Google, or
+     Anthropic). This is off unless you add a key.
 
 ## What data the app handles
 
 | Data | Where it lives | Leaves your device? |
 |------|----------------|---------------------|
-| Meal photos you capture | On-device only | **No — never** |
+| Meal photos you capture | On-device only | No, unless AI analysis is on |
+| Your AI provider API key | iOS Keychain on this device only | Only as the credential on your own requests to that provider |
 | Food diary entries (foods, portions, water) | On-device SQLite database | Only if you sign in (then synced to your account) |
 | Daily goals & preferences | On-device storage | No |
 | Account email & name | Your device + our backend (only if you sign in) | Yes, when you create an account |
@@ -40,7 +46,14 @@ language, what the app does and does not do with your information.
 EvoEat requests camera access so you can photograph meals, and (optionally)
 photo-library access so you can analyze an existing photo. These images are
 processed on your device to estimate nutrition and are stored locally only if
-you save the corresponding diary entry. They are never uploaded.
+you save the corresponding diary entry. We never upload them to our servers.
+
+If you enable AI analysis by adding your own API key, the photo you choose to
+analyze is uploaded to the provider you selected, over an encrypted connection,
+using your key and your account. It is handled under **that provider's** privacy
+policy and terms, not ours — we never receive the photo, and we never receive or
+store your key. Your key is held in the iOS Keychain on this device, is never
+shown again after you save it, and is deleted when you remove it or sign out.
 
 ## Optional account & cloud sync
 
