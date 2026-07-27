@@ -48,6 +48,7 @@ describe('keyStore', () => {
     await saveKey('openai', 'sk-super-secret');
     expect([...mockAsyncStore.values()].join('|')).not.toContain('sk-super-secret');
     expect(mockAsyncStore.size).toBe(0);
+    expect(AsyncStorage.setItem).not.toHaveBeenCalled();
   });
 
   it('stores with device-only keychain accessibility', async () => {
@@ -83,5 +84,7 @@ describe('keyStore', () => {
   it('maskKey shows only the last four characters', () => {
     expect(maskKey('sk-proj-abcdef1234')).toBe('••••1234');
     expect(maskKey('abc')).toBe('••••');
+    // Never reveal the whole value, however short it is.
+    expect(maskKey('abcd')).toBe('••••');
   });
 });

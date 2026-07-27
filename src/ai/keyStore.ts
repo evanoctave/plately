@@ -42,5 +42,5 @@ export async function clearAllKeys(): Promise<void> {
 
 /** Display form. There is deliberately no way to reveal the full key. */
 export function maskKey(key: string): string {
-  return `••••${key.length >= 4 ? key.slice(-4) : ''}`;
+  return `••••${key.length > 4 ? key.slice(-4) : ''}`;
 }
