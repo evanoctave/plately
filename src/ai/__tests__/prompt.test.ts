@@ -77,6 +77,61 @@ describe('parseEstimate', () => {
     expect(e.nutrition.fat).toBe(1);
   });
 
+  it('sums the component breakdown into the meal total', () => {
+    const raw = JSON.stringify({
+      food_name: 'Chicken and rice',
+      grams: 999,
+      nutrition: { calories: 1 },
+      components: [
+        {
+          name: 'Jasmine rice', grams: 150, unit: 'cup', amount: 1,
+          nutrition: { calories: 200, protein: 4, sodium: 10 },
+        },
+        {
+          name: 'Grilled chicken', grams: 120, unit: 'oz', amount: 4,
+          nutrition: { calories: 190, protein: 36, sodium: 90 },
+        },
+      ],
+    });
+    const e = parseEstimate(raw);
+    expect(e.components).toHaveLength(2);
+    expect(e.components[0]).toMatchObject({ name: 'Jasmine rice', unit: 'cup', amount: 1 });
+    // The components are the truth — the model's own total is discarded.
+    expect(e.grams).toBe(270);
+    expect(e.nutrition.calories).toBe(390);
+    expect(e.nutrition.protein).toBe(40);
+    expect(e.nutrition.sodium).toBe(100);
+  });
+
+  it('drops components that carry no calories', () => {
+    const raw = JSON.stringify({
+      food_name: 'Rice', grams: 150, nutrition: { calories: 200 },
+      components: [
+        { name: 'Rice', grams: 150, unit: 'cup', amount: 1, nutrition: { calories: 200 } },
+        { name: 'Garnish', grams: 5, unit: 'g', amount: 5, nutrition: {} },
+      ],
+    });
+    expect(parseEstimate(raw).components).toHaveLength(1);
+  });
+
+  it('falls back to the flat total when no component survives parsing', () => {
+    const raw = JSON.stringify({
+      food_name: 'Rice', grams: 150, nutrition: { calories: 200 }, components: 'n/a',
+    });
+    const e = parseEstimate(raw);
+    expect(e.components).toEqual([]);
+    expect(e.grams).toBe(150);
+    expect(e.nutrition.calories).toBe(200);
+  });
+
+  it('treats a component with no usable unit as grams', () => {
+    const raw = JSON.stringify({
+      food_name: 'Rice', grams: 150, nutrition: { calories: 200 },
+      components: [{ name: 'Rice', grams: 150, nutrition: { calories: 200 } }],
+    });
+    expect(parseEstimate(raw).components[0]).toMatchObject({ unit: 'g', amount: 150 });
+  });
+
   it('throws bad_response when there is no JSON at all', () => {
     expect(() => parseEstimate('I cannot help with that.')).toThrow(AiError);
     expect(() => parseEstimate('I cannot help with that.')).toThrow(

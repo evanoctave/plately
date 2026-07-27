@@ -39,6 +39,7 @@ const ESTIMATE: AiEstimate = {
   provider: 'openai',
   model: 'gpt-4o-mini',
   nutrition: { ...ZERO_NUTRITION, calories: 720 },
+  components: [],
 };
 
 describe('analyzeMeal', () => {

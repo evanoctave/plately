@@ -24,11 +24,28 @@ export const DEFAULT_MODELS: Record<AiProvider, string> = {
   anthropic: 'claude-haiku-4-5-20251001',
 };
 
+/**
+ * One identifiable food on the plate. `amount` and `unit` are the model's own
+ * natural-language portion ("1 cup", "4 oz"); `grams` is what the app computes
+ * with. The pairing of the two gives grams-per-unit, which is what lets the
+ * user re-portion in cups or ounces without a conversion table.
+ */
+export interface AiComponent {
+  name: string;
+  grams: number;
+  unit: string;
+  amount: number;
+  /** Nutrition of this component at `grams`, NOT per 100 g. */
+  nutrition: Nutrition;
+}
+
 /** A single analyzed meal. `nutrition` is for the whole estimated portion, NOT per 100 g. */
 export interface AiEstimate {
   foodName: string;
   grams: number;
   nutrition: Nutrition;
+  /** Per-food breakdown. Empty when the model returned only a combined total. */
+  components: AiComponent[];
   /** Model's own 0–1 confidence. */
   confidence: number;
   provider: AiProvider;

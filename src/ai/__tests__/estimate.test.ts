@@ -1,7 +1,7 @@
-import { estimateToFood, AI_FOOD_CATEGORY } from '../estimate';
+import { estimateToFood, componentScale, totalNutrition, AI_FOOD_CATEGORY } from '../estimate';
 import { ZERO_NUTRITION } from '../../data/nutrients';
 import { nutritionForGrams } from '../../utils/nutrition';
-import type { AiEstimate } from '../types';
+import type { AiComponent, AiEstimate } from '../types';
 
 function makeEstimate(over: Partial<AiEstimate> = {}): AiEstimate {
   return {
@@ -11,6 +11,7 @@ function makeEstimate(over: Partial<AiEstimate> = {}): AiEstimate {
     provider: 'openai',
     model: 'gpt-4o-mini',
     nutrition: { ...ZERO_NUTRITION, calories: 400, protein: 30, sodium: 600 },
+    components: [],
     ...over,
   };
 }
@@ -58,5 +59,64 @@ describe('estimateToFood', () => {
     expect(food.servingGrams).toBe(100);
     expect(Number.isFinite(food.per100g.calories)).toBe(true);
     expect(food.per100g.calories).toBe(400);
+  });
+});
+
+describe('componentScale', () => {
+  it('derives grams per unit from the model\'s own amount/grams pairing', () => {
+    const s = componentScale({
+      name: 'Rice', grams: 150, unit: 'cup', amount: 1, nutrition: { ...ZERO_NUTRITION, calories: 200 },
+    });
+    expect(s.unit).toBe('cup');
+    expect(s.gramsPerUnit).toBe(150);
+  });
+
+  it('falls back to grams when the model gave no usable amount', () => {
+    const s = componentScale({
+      name: 'Rice', grams: 150, unit: 'cup', amount: 0, nutrition: { ...ZERO_NUTRITION, calories: 200 },
+    });
+    expect(s.unit).toBe('g');
+    expect(s.gramsPerUnit).toBe(1);
+    expect(s.stepGrams).toBe(10);
+  });
+
+  it('steps in quarters of a small portion and whole units of a large one', () => {
+    const cup = componentScale({
+      name: 'Rice', grams: 150, unit: 'cup', amount: 1, nutrition: { ...ZERO_NUTRITION, calories: 200 },
+    });
+    expect(cup.stepGrams).toBeCloseTo(37.5);
+    const oz = componentScale({
+      name: 'Chicken', grams: 240, unit: 'oz', amount: 8, nutrition: { ...ZERO_NUTRITION, calories: 400 },
+    });
+    expect(oz.stepGrams).toBeCloseTo(30);
+  });
+});
+
+describe('totalNutrition', () => {
+  const rice: AiComponent = {
+    name: 'Rice', grams: 150, unit: 'cup', amount: 1,
+    nutrition: { ...ZERO_NUTRITION, calories: 200, protein: 4 },
+  };
+  const chicken: AiComponent = {
+    name: 'Chicken', grams: 120, unit: 'oz', amount: 4,
+    nutrition: { ...ZERO_NUTRITION, calories: 190, protein: 36 },
+  };
+  const components = [rice, chicken];
+
+  it('sums the components at their estimated portions', () => {
+    const n = totalNutrition(components, [150, 120]);
+    expect(n.calories).toBeCloseTo(390);
+    expect(n.protein).toBeCloseTo(40);
+  });
+
+  it('scales each component independently when a portion is edited', () => {
+    const n = totalNutrition(components, [75, 240]);
+    expect(n.calories).toBeCloseTo(100 + 380);
+    expect(n.protein).toBeCloseTo(2 + 72);
+  });
+
+  it('contributes nothing for a component whose estimate had no weight', () => {
+    const n = totalNutrition([{ ...rice, grams: 0 }], [100]);
+    expect(n.calories).toBe(0);
   });
 });
