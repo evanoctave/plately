@@ -1,7 +1,10 @@
 // =============================================================================
 // AiProviderScreen — Bring-your-own-key setup
 // =============================================================================
-// The user pastes an API key for a provider they already pay for. "Test" sends
+// The user pastes an API key for a provider account they hold. Note that a
+// Claude Pro or ChatGPT Plus subscription does NOT include API access — those
+// are separate products with separate billing, which the copy spells out.
+// "Test" sends
 // a 1-token text-only request so verification costs effectively nothing, and
 // Save only unlocks after that succeeds — a key that cannot be verified is a
 // key that will fail silently at the worst moment.
@@ -21,9 +24,12 @@ import { AI_PROVIDERS, AiError, DEFAULT_MODELS, PROVIDER_LABELS, type AiProvider
 import { useAiProvider } from '../state/useAiProvider';
 
 const KEY_HELP: Record<AiProvider, string> = {
-  openai: 'Create a key at platform.openai.com under API keys. Needs a model that reads images.',
-  gemini: 'Create a key in Google AI Studio. The free tier includes vision models.',
-  anthropic: 'Create a key at console.anthropic.com under API keys. Requires prepaid credit.',
+  openai:
+    'Create a key at platform.openai.com. Needs billing set up — a ChatGPT Plus subscription does not include API access.',
+  gemini:
+    'Create a key in Google AI Studio. The free tier includes vision models, so no billing is required.',
+  anthropic:
+    'Create a key at console.anthropic.com. Needs prepaid credit — a Claude Pro subscription does not include API access.',
 };
 
 // testKey takes no abort signal, so a hung connection would spin forever.
@@ -117,10 +123,18 @@ export function AiProviderScreen() {
   return (
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={styles.intro}>
-        Use an AI model you already pay for to analyze meal photos. It estimates the food, the
-        portion, and full nutrition — usually far more accurate than the on-device model, and it
-        handles restaurant plates and mixed meals. Your key stays on this device and is sent only
-        to the provider you choose. Without a key, the app keeps using the free on-device model.
+        Use your own AI account to analyze meal photos. It estimates the food, the portion, and
+        full nutrition — usually far more accurate than the on-device model, and it handles
+        restaurant plates and mixed meals.
+      </Text>
+      <Text style={styles.intro}>
+        This needs an API key, which is separate from a Claude Pro or ChatGPT Plus subscription —
+        those do not include API access. Gemini has a free tier. OpenAI and Anthropic bill per
+        photo, typically well under a cent.
+      </Text>
+      <Text style={styles.intro}>
+        Your key stays on this device and is sent only to the provider you choose. Without a key,
+        the app keeps using the free on-device model.
       </Text>
 
       {saved && (
