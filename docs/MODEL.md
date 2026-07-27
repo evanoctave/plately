@@ -4,6 +4,12 @@ Plately classifies meal photos **on the device** using a TensorFlow Lite
 image classifier, via [`react-native-fast-tflite`](https://github.com/mrousavy/react-native-fast-tflite).
 There is no server and no per-request cost — inference is free and private.
 
+This is the **default and the fallback**. A user can additionally supply their
+own OpenAI / Gemini / Anthropic API key (see `src/ai/`), in which case meal
+photos are analyzed by that provider instead — returning a portion estimate and
+full nutrition rather than a bare label. Every AI failure falls back to the
+on-device classifier described here, so this model is never optional.
+
 ## How loading works
 
 1. On first use, the app downloads the model file once from `MODEL_URL`
