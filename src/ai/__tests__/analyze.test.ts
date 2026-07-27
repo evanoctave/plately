@@ -1,5 +1,12 @@
-const mockManipulate = jest.fn(async () => ({ uri: 'file:///tmp/resized.jpg', base64: 'ENCODED' }));
-const mockDelete = jest.fn(async () => undefined);
+import * as FileSystem from 'expo-file-system';
+import * as ImageManipulator from 'expo-image-manipulator';
+
+import { analyzeMeal } from '../analyze';
+import { getKey } from '../keyStore';
+import { openai } from '../providers/openai';
+import { AiError, type AiEstimate } from '../types';
+import { useAiProvider } from '../../state/useAiProvider';
+import { ZERO_NUTRITION } from '../../data/nutrients';
 
 // useAiProvider persists through AsyncStorage, whose native module is absent here.
 jest.mock('@react-native-async-storage/async-storage', () => ({
@@ -9,26 +16,21 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 jest.mock('expo-image-manipulator', () => ({
-  manipulateAsync: (...args: unknown[]) => mockManipulate(...(args as [])),
+  manipulateAsync: jest.fn(),
   SaveFormat: { JPEG: 'jpeg' },
 }));
-
-jest.mock('expo-file-system', () => ({
-  deleteAsync: (...args: unknown[]) => mockDelete(...(args as [])),
-}));
-
-const mockGetKey = jest.fn<Promise<string | null>, [string]>(async () => 'sk-test');
-jest.mock('../keyStore', () => ({ getKey: (p: string) => mockGetKey(p) }));
-
-const mockAnalyze = jest.fn();
-jest.mock('../providers/openai', () => ({ openai: { analyze: (r: unknown) => mockAnalyze(r), testKey: jest.fn() } }));
+jest.mock('expo-file-system', () => ({ deleteAsync: jest.fn() }));
+jest.mock('../keyStore', () => ({ getKey: jest.fn() }));
+jest.mock('../providers/openai', () => ({ openai: { analyze: jest.fn(), testKey: jest.fn() } }));
 jest.mock('../providers/gemini', () => ({ gemini: { analyze: jest.fn(), testKey: jest.fn() } }));
 jest.mock('../providers/anthropic', () => ({ anthropic: { analyze: jest.fn(), testKey: jest.fn() } }));
 
-import { analyzeMeal } from '../analyze';
-import { useAiProvider } from '../../state/useAiProvider';
-import { AiError, type AiEstimate } from '../types';
-import { ZERO_NUTRITION } from '../../data/nutrients';
+const mockManipulate = jest.mocked(ImageManipulator.manipulateAsync);
+const mockDelete = jest.mocked(FileSystem.deleteAsync);
+const mockGetKey = jest.mocked(getKey);
+const mockAnalyze = jest.mocked(openai.analyze);
+
+const RESIZED = { uri: 'file:///tmp/resized.jpg', width: 768, height: 768, base64: 'ENCODED' };
 
 const ESTIMATE: AiEstimate = {
   foodName: 'Pad thai',
@@ -43,7 +45,8 @@ describe('analyzeMeal', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockGetKey.mockResolvedValue('sk-test');
-    mockManipulate.mockResolvedValue({ uri: 'file:///tmp/resized.jpg', base64: 'ENCODED' });
+    mockManipulate.mockResolvedValue(RESIZED);
+    mockDelete.mockResolvedValue(undefined);
     useAiProvider.setState({ provider: 'openai', model: 'gpt-4o-mini', keyVerifiedAt: Date.now() });
   });
 
@@ -67,7 +70,9 @@ describe('analyzeMeal', () => {
       [{ resize: { width: 768 } }],
       expect.objectContaining({ base64: true, compress: 0.7 }),
     );
-    expect(mockAnalyze).toHaveBeenCalledWith(expect.objectContaining({ base64: 'ENCODED', key: 'sk-test' }));
+    expect(mockAnalyze).toHaveBeenCalledWith(
+      expect.objectContaining({ base64: 'ENCODED', key: 'sk-test' }),
+    );
   });
 
   it('deletes the temp resized file', async () => {
@@ -88,8 +93,8 @@ describe('analyzeMeal', () => {
 
     await expect(analyzeMeal('file:///photo.jpg')).resolves.toEqual(ESTIMATE);
     expect(mockAnalyze).toHaveBeenCalledTimes(2);
-    expect(mockAnalyze.mock.calls[0][0]).toMatchObject({ strict: false });
-    expect(mockAnalyze.mock.calls[1][0]).toMatchObject({ strict: true });
+    expect(mockAnalyze).toHaveBeenNthCalledWith(1, expect.objectContaining({ strict: false }));
+    expect(mockAnalyze).toHaveBeenNthCalledWith(2, expect.objectContaining({ strict: true }));
   });
 
   it('gives up after one retry', async () => {
@@ -111,7 +116,7 @@ describe('analyzeMeal', () => {
   });
 
   it('maps an encoding failure to bad_response', async () => {
-    mockManipulate.mockResolvedValue({ uri: 'file:///tmp/resized.jpg', base64: undefined as never });
+    mockManipulate.mockResolvedValue({ ...RESIZED, base64: undefined });
     await expect(analyzeMeal('file:///photo.jpg')).rejects.toMatchObject({ code: 'bad_response' });
   });
 
