@@ -1,3 +1,4 @@
+import { ZERO_NUTRITION } from '../../data/nutrients';
 import { parseEstimate, SYSTEM_PROMPT } from '../prompt';
 import { AiError } from '../types';
 
@@ -14,9 +15,7 @@ const FULL = JSON.stringify({
 
 describe('SYSTEM_PROMPT', () => {
   it('names every nutrient key the app stores', () => {
-    for (const key of ['calories', 'protein', 'carbs', 'fat', 'fiber', 'sugar',
-      'sodium', 'potassium', 'calcium', 'iron', 'magnesium',
-      'vitaminA', 'vitaminC', 'vitaminD', 'water']) {
+    for (const key of Object.keys(ZERO_NUTRITION)) {
       expect(SYSTEM_PROMPT).toContain(key);
     }
   });
@@ -67,6 +66,7 @@ describe('parseEstimate', () => {
   it('defaults and clamps confidence', () => {
     expect(parseEstimate(JSON.stringify({ food_name: 'Rice', nutrition: { calories: 200 } })).confidence).toBe(0.5);
     expect(parseEstimate(JSON.stringify({ food_name: 'Rice', confidence: 9, nutrition: { calories: 200 } })).confidence).toBe(1);
+    expect(parseEstimate(JSON.stringify({ food_name: 'Rice', confidence: 0, nutrition: { calories: 200 } })).confidence).toBe(0);
   });
 
   it('accepts flat macro keys as an alias for nested nutrition', () => {
@@ -79,7 +79,9 @@ describe('parseEstimate', () => {
 
   it('throws bad_response when there is no JSON at all', () => {
     expect(() => parseEstimate('I cannot help with that.')).toThrow(AiError);
-    try { parseEstimate('I cannot help with that.'); } catch (e) { expect((e as AiError).code).toBe('bad_response'); }
+    expect(() => parseEstimate('I cannot help with that.')).toThrow(
+      expect.objectContaining({ code: 'bad_response' }),
+    );
   });
 
   it('throws bad_response when food_name is missing', () => {

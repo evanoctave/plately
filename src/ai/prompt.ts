@@ -99,7 +99,9 @@ export function parseEstimate(raw: string): ParsedEstimate {
   }
 
   const grams = num(obj.grams) || 100;
-  const confidence = Math.min(1, num(obj.confidence) || 0.5);
+  // An explicit 0 means the model distrusts its own answer — don't inflate it to the default.
+  const stated = obj.confidence ?? null;
+  const confidence = stated === null ? 0.5 : Math.min(1, num(stated));
 
   return { foodName, grams, confidence, nutrition };
 }
