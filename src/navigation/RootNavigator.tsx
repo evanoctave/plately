@@ -45,6 +45,7 @@ import { HistoryScreen } from '../screens/HistoryScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { CameraScreen } from '../screens/CameraScreen';
 import { AnalyzeScreen } from '../screens/AnalyzeScreen';
+import { AiProviderScreen } from '../screens/AiProviderScreen';
 import { SearchScreen } from '../screens/SearchScreen';
 import { ConfirmFoodScreen } from '../screens/ConfirmFoodScreen';
 import { DayDetailScreen } from '../screens/DayDetailScreen';
@@ -268,6 +269,7 @@ export function RootNavigator() {
           options={{ headerShown: false, presentation: 'fullScreenModal' }}
         />
         <Stack.Screen name="Analyze" component={AnalyzeScreen} options={{ title: 'Analyze meal' }} />
+        <Stack.Screen name="AiProvider" component={AiProviderScreen} options={{ title: 'AI analysis' }} />
         <Stack.Screen name="Search" component={SearchScreen} options={{ title: 'Add food' }} />
         <Stack.Screen
           name="ConfirmFood"

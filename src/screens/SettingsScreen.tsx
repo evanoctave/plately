@@ -355,6 +355,12 @@ export function SettingsScreen({ navigation }: TabScreenProps<'Settings'>) {
             <Ionicons name="chevron-forward" size={18} color={p.textFaint} />
           </Pressable>
           <View style={styles.divider} />
+          <Pressable style={styles.linkRow} onPress={() => navigation.navigate('AiProvider')}>
+            <Ionicons name="sparkles-outline" size={20} color={p.text} />
+            <Text style={styles.linkText}>AI analysis (your own key)</Text>
+            <Ionicons name="chevron-forward" size={18} color={p.textFaint} />
+          </Pressable>
+          <View style={styles.divider} />
           <Pressable style={styles.linkRow} onPress={() => void onExport()}>
             <Ionicons name="download-outline" size={20} color={p.text} />
             <Text style={styles.linkText}>Export diary (CSV)</Text>
