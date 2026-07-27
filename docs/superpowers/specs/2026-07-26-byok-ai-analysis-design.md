@@ -64,6 +64,8 @@ inference. Nothing outside `src/ai/providers/` knows any provider's wire format.
 | `src/ai/types.ts` | `AiProvider`, `AiEstimate`, `AiErrorCode`, `AiError` |
 | `src/ai/keyStore.ts` | `saveKey` / `getKey` / `clearKey` over `expo-secure-store` |
 | `src/ai/prompt.ts` | System prompt, JSON contract, `parseEstimate()` validator |
+| `src/ai/estimate.ts` | `estimateToFood()` — adapts an estimate to the app's per-100 g `FoodItem` |
+| `src/ai/providers/errors.ts` | Shared HTTP status + body to `AiErrorCode` mapping |
 | `src/ai/providers/openai.ts` | `analyze(base64, key)`, `testKey(key)` |
 | `src/ai/providers/gemini.ts` | same interface |
 | `src/ai/providers/anthropic.ts` | same interface |
@@ -198,10 +200,12 @@ drifts.
   dropped when the request settles.
 - **Never displayed:** after save the UI shows the last 4 characters only
   (`sk-…4f2a`). There is no reveal affordance.
-- **Transport:** `analyze.ts` rejects any endpoint not beginning `https://`,
-  matching the posture `ensureModelFile` already takes toward `MODEL_URL`.
-- **No SSRF surface:** endpoints are compile-time constants. A user-supplied
-  string cannot redirect a key to an attacker-controlled host.
+- **Transport:** every endpoint is a compile-time `https://` constant inside its
+  adapter, and each adapter's unit test asserts the exact URL string. There is
+  no runtime scheme check, because no user-supplied string ever reaches the URL
+  — unlike `MODEL_URL`, which is a configurable constant and so does get one.
+- **No SSRF surface:** for the same reason. A user cannot redirect a key to an
+  attacker-controlled host, since they never supply a host.
 - **Teardown:** `clearKey()` runs on sign-out alongside the existing session
   teardown.
 - **Disclosure:** the privacy policy gains a paragraph stating that with BYOK
