@@ -20,7 +20,14 @@ import type { Palette } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
 import { adapterFor } from '../ai/analyze';
 import { clearKey, getKey, maskKey, saveKey } from '../ai/keyStore';
-import { AI_PROVIDERS, AiError, DEFAULT_MODELS, PROVIDER_LABELS, type AiProvider } from '../ai/types';
+import {
+  AI_PROVIDERS,
+  AiError,
+  DEFAULT_MODELS,
+  MODEL_OPTIONS,
+  PROVIDER_LABELS,
+  type AiProvider,
+} from '../ai/types';
 import { useAiProvider } from '../state/useAiProvider';
 
 const KEY_HELP: Record<AiProvider, string> = {
@@ -51,7 +58,11 @@ function messageFor(error: unknown): string {
     case 'quota': return 'The key works, but the account has no remaining quota or credit.';
     case 'no_vision': return 'That model id was not found. Check the spelling.';
     case 'network': return 'Could not reach the provider. Check your connection.';
-    default: return 'Could not verify the key. Try again.';
+    // The body is already credential-redacted, and the provider's own wording
+    // says far more than a generic retry prompt can.
+    default: return error.message.startsWith('HTTP')
+      ? `Could not verify the key. ${error.message}`
+      : 'Could not verify the key. Try again.';
   }
 }
 
@@ -79,6 +90,15 @@ export function AiProviderScreen() {
     void getKey(saved).then((k) => active && setMaskedSaved(k ? maskKey(k) : null));
     return () => { active = false; };
   }, [saved, verifiedAt]);
+
+  // A model id the list doesn't offer means the user typed their own, which is
+  // also the state a freshly-pressed "Other model" lands in.
+  const customModel = !MODEL_OPTIONS[provider].some((o) => o.id === model);
+
+  const pickModel = (next: string) => {
+    setModel(next);
+    setVerified(false);
+  };
 
   // Switching provider invalidates any pending verification.
   const pickProvider = (next: AiProvider) => {
@@ -146,7 +166,7 @@ export function AiProviderScreen() {
             </Text>
           </View>
           <Text style={styles.statusMeta}>
-            {savedModel}
+            {MODEL_OPTIONS[saved].find((o) => o.id === savedModel)?.label ?? savedModel}
             {verifiedAt ? ` · verified ${new Date(verifiedAt).toLocaleDateString()}` : ''}
           </Text>
           <Button label="Remove key" variant="secondary" onPress={() => void remove()} />
@@ -189,14 +209,48 @@ export function AiProviderScreen() {
         />
 
         <Text style={styles.label}>Model</Text>
-        <TextInput
-          value={model}
-          onChangeText={(t) => { setModel(t); setVerified(false); }}
-          style={styles.input}
-          autoCapitalize="none"
-          autoCorrect={false}
-          accessibilityLabel="Model id"
-        />
+        {MODEL_OPTIONS[provider].map((option) => {
+          const active = option.id === model;
+          return (
+            <Pressable
+              key={option.id}
+              onPress={() => pickModel(option.id)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              style={[styles.modelRow, active && styles.modelRowActive]}
+            >
+              <View style={styles.modelText}>
+                <Text style={styles.modelLabel}>{option.label}</Text>
+                <Text style={styles.modelNote}>{option.note}</Text>
+              </View>
+              {active && <Ionicons name="checkmark" size={20} color={p.green} />}
+            </Pressable>
+          );
+        })}
+        <Pressable
+          onPress={() => { if (!customModel) pickModel(''); }}
+          accessibilityRole="button"
+          accessibilityState={{ selected: customModel }}
+          style={[styles.modelRow, customModel && styles.modelRowActive]}
+        >
+          <View style={styles.modelText}>
+            <Text style={styles.modelLabel}>Other model</Text>
+            <Text style={styles.modelNote}>Type any vision-capable model id.</Text>
+          </View>
+          {customModel && <Ionicons name="checkmark" size={20} color={p.green} />}
+        </Pressable>
+        {customModel && (
+          <TextInput
+            value={model}
+            onChangeText={(t) => { setModel(t); setVerified(false); }}
+            style={styles.input}
+            placeholder="Model id"
+            placeholderTextColor={p.textFaint}
+            autoCapitalize="none"
+            autoCorrect={false}
+            accessibilityLabel="Model id"
+          />
+        )}
 
         <Text style={styles.help}>{KEY_HELP[provider]}</Text>
 
@@ -252,6 +306,21 @@ function makeStyles(p: Palette) {
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.sm,
     },
+    modelRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      backgroundColor: p.surfaceAlt,
+      borderRadius: radius.md,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: 'transparent',
+    },
+    modelRowActive: { borderColor: p.green },
+    modelText: { flex: 1 },
+    modelLabel: { color: p.text, fontSize: font.size.md, fontFamily: font.family.uiSemibold },
+    modelNote: { color: p.textFaint, fontSize: font.size.xs, marginTop: 2 },
     help: { color: p.textFaint, fontSize: font.size.xs, lineHeight: 16 },
     error: { color: p.red, fontSize: font.size.sm, lineHeight: 18 },
     ok: { color: p.green, fontSize: font.size.sm, lineHeight: 18 },

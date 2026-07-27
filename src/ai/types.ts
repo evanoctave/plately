@@ -24,6 +24,35 @@ export const DEFAULT_MODELS: Record<AiProvider, string> = {
   anthropic: 'claude-haiku-4-5-20251001',
 };
 
+export interface ModelOption {
+  id: string;
+  label: string;
+  /** Where this model sits on the cost-versus-accuracy line. */
+  note: string;
+}
+
+/**
+ * Vision-capable models worth offering, cheapest first. Providers retire model
+ * ids on their own schedule, so the settings screen also accepts a typed id —
+ * a stale list here must never be the thing that breaks analysis.
+ */
+export const MODEL_OPTIONS: Record<AiProvider, ModelOption[]> = {
+  openai: [
+    { id: 'gpt-4o-mini', label: 'GPT-4o mini', note: 'Cheapest. Fine for most plates.' },
+    { id: 'gpt-4.1-mini', label: 'GPT-4.1 mini', note: 'A little sharper, still cheap.' },
+    { id: 'gpt-4o', label: 'GPT-4o', note: 'Best portion estimates. ~15x the cost.' },
+  ],
+  gemini: [
+    { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash', note: 'Free tier. Good default.' },
+    { id: 'gemini-2.0-flash-lite', label: 'Gemini 2.0 Flash-Lite', note: 'Fastest and cheapest.' },
+    { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', note: 'Newer, better at mixed meals.' },
+  ],
+  anthropic: [
+    { id: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5', note: 'Cheapest. Fine for most plates.' },
+    { id: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6', note: 'Best portion estimates. Costs more.' },
+  ],
+};
+
 /**
  * One identifiable food on the plate. `amount` and `unit` are the model's own
  * natural-language portion ("1 cup", "4 oz"); `grams` is what the app computes
