@@ -48,7 +48,31 @@ describe('gemini.analyze', () => {
   it('never puts the key in the URL', async () => {
     const fetchMock = jest.spyOn(global, 'fetch' as never).mockResolvedValue(ok(CONTENT) as never);
     await gemini.analyze(req);
-    expect((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[0]).not.toContain('AIza-test');
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).not.toContain('AIza-test');
+    expect(init.body as string).not.toContain('AIza-test');
+  });
+
+  it('cannot be redirected to another host by a crafted model id', async () => {
+    const fetchMock = jest.spyOn(global, 'fetch' as never).mockResolvedValue(ok(CONTENT) as never);
+    await gemini.analyze({ ...req, model: '../../../../https://evil.example.com/v1/steal' });
+
+    const [url] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url.startsWith('https://generativelanguage.googleapis.com/v1beta/models/')).toBe(true);
+    expect(url).not.toContain('evil.example.com/');
+  });
+
+  it('joins a JSON document split across several parts', async () => {
+    const split = {
+      candidates: [{ content: { parts: [{ text: '{"food_name":"Rice",' }, { text: '"grams":150,"nutrition":{"calories":200}}' }] } }],
+    };
+    jest.spyOn(global, 'fetch' as never).mockResolvedValue({
+      ok: true, status: 200, text: async () => JSON.stringify(split),
+    } as never);
+
+    const e = await gemini.analyze(req);
+    expect(e.foodName).toBe('Rice');
+    expect(e.nutrition.calories).toBe(200);
   });
 
   it('sends the image as inline_data and requests JSON output', async () => {

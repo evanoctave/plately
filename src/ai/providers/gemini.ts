@@ -50,8 +50,11 @@ function contentOf(raw: string): string {
     const json = JSON.parse(raw) as {
       candidates?: { content?: { parts?: { text?: string }[] } }[];
     };
-    const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (typeof text === 'string' && text.trim()) return text;
+    // Gemini may split one JSON document across several parts.
+    const text = (json.candidates?.[0]?.content?.parts ?? [])
+      .map((p) => p.text ?? '')
+      .join('');
+    if (text.trim()) return text;
   } catch {
     // fall through to the shared error below
   }
