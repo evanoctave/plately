@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, TextInput } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -11,6 +11,9 @@ import { spacing, font, radius, macroColors } from '../theme';
 import type { Palette } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
 import { getFood } from '../data/catalog';
+import { addCustomFood } from '../db/customFoods';
+import { estimateToFood, AI_FOOD_CATEGORY } from '../ai/estimate';
+import { PROVIDER_LABELS } from '../ai/types';
 import { isFavorite, toggleFavorite } from '../db/favorites';
 import { nutritionForGrams } from '../utils/nutrition';
 import { fmt, fmtInt } from '../utils/format';
@@ -23,22 +26,34 @@ const STEP_OPTIONS = [0.5, 1, 1.5, 2];
 export function ConfirmFoodScreen({ route, navigation }: RootStackScreenProps<'ConfirmFood'>) {
   const p = useTheme();
   const styles = useMemo(() => makeStyles(p), [p]);
-  const { foodId, photoUri, source, suggestedGrams } = route.params;
-  const food = getFood(foodId);
+  const params = route.params;
+  const { photoUri, source } = params;
+  const estimate = 'aiEstimate' in params ? params.aiEstimate : undefined;
+  const catalogId = 'foodId' in params ? params.foodId : null;
+
+  const catalogFood = catalogId ? getFood(catalogId) : undefined;
+  const aiFood = useMemo(() => (estimate ? estimateToFood(estimate) : undefined), [estimate]);
+  const food = aiFood ?? catalogFood;
+
+  const suggestedGrams = 'suggestedGrams' in params ? params.suggestedGrams : undefined;
   const [grams, setGrams] = useState(suggestedGrams ?? food?.servingGrams ?? 100);
+  const [name, setName] = useState(food?.name ?? '');
   const [favorite, setFavorite] = useState(false);
+  const [savedAsCustom, setSavedAsCustom] = useState(false);
 
   useEffect(() => {
+    if (!catalogId) return;
     let active = true;
-    void isFavorite(foodId).then((v) => active && setFavorite(v));
+    void isFavorite(catalogId).then((v) => active && setFavorite(v));
     return () => {
       active = false;
     };
-  }, [foodId]);
+  }, [catalogId]);
 
   const onToggleFavorite = async () => {
+    if (!catalogId) return;
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setFavorite(await toggleFavorite(foodId));
+    setFavorite(await toggleFavorite(catalogId));
   };
 
   const nutrition = useMemo(
@@ -60,17 +75,33 @@ export function ConfirmFoodScreen({ route, navigation }: RootStackScreenProps<'C
   const setServings = (mult: number) => setGrams(Math.round(food.servingGrams * mult));
   const nudge = (delta: number) => setGrams((g) => Math.max(5, Math.round(g + delta)));
 
+  const resolvedName = () => name.trim() || food?.name || 'Meal';
+
   const save = () => {
+    if (!nutrition) return;
     void logEntry({
       day: dayKey(),
-      foodId: food.id,
-      name: food.name,
+      foodId: catalogId,
+      name: estimate ? resolvedName() : (food?.name ?? ''),
       grams,
       photoUri: photoUri ?? null,
       source,
       nutrition,
     });
     navigation.navigate('Tabs');
+  };
+
+  const saveAsCustom = async () => {
+    if (!food) return;
+    await addCustomFood({
+      name: resolvedName(),
+      category: AI_FOOD_CATEGORY,
+      servingGrams: grams,
+      servingLabel: `${fmtInt(grams)} g`,
+      per100g: food.per100g,
+    });
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSavedAsCustom(true);
   };
 
   return (
@@ -81,21 +112,39 @@ export function ConfirmFoodScreen({ route, navigation }: RootStackScreenProps<'C
 
       <View style={styles.titleRow}>
         <View style={styles.titleText}>
-          <Text style={styles.name}>{food.name}</Text>
-          <Text style={styles.category}>{food.category}</Text>
+          {estimate ? (
+            <TextInput
+              value={name}
+              onChangeText={setName}
+              style={styles.nameInput}
+              placeholder="Name this meal"
+              placeholderTextColor={p.textFaint}
+              accessibilityLabel="Food name"
+              returnKeyType="done"
+            />
+          ) : (
+            <Text style={styles.name}>{food.name}</Text>
+          )}
+          <Text style={styles.category}>
+            {estimate
+              ? `AI estimate · ${PROVIDER_LABELS[estimate.provider]} · ${Math.round(estimate.confidence * 100)}% confidence`
+              : food.category}
+          </Text>
         </View>
-        <Pressable
-          onPress={() => void onToggleFavorite()}
-          accessibilityRole="button"
-          accessibilityLabel={favorite ? 'Remove from favorites' : 'Add to favorites'}
-          style={({ pressed }) => [styles.starBtn, pressed && { opacity: 0.6 }]}
-        >
-          <Ionicons
-            name={favorite ? 'star' : 'star-outline'}
-            size={24}
-            color={favorite ? p.amber : p.textMuted}
-          />
-        </Pressable>
+        {!estimate && (
+          <Pressable
+            onPress={() => void onToggleFavorite()}
+            accessibilityRole="button"
+            accessibilityLabel={favorite ? 'Remove from favorites' : 'Add to favorites'}
+            style={({ pressed }) => [styles.starBtn, pressed && { opacity: 0.6 }]}
+          >
+            <Ionicons
+              name={favorite ? 'star' : 'star-outline'}
+              size={24}
+              color={favorite ? p.amber : p.textMuted}
+            />
+          </Pressable>
+        )}
       </View>
 
       <Card style={styles.portionCard}>
@@ -147,8 +196,21 @@ export function ConfirmFoodScreen({ route, navigation }: RootStackScreenProps<'C
 
       <SectionTitle>Micronutrients</SectionTitle>
       <MicrosGrid nutrition={nutrition} />
+      {estimate && (
+        <Text style={styles.aiCaveat}>
+          Micronutrients are model estimates, not measured values. Macros are usually closer than micros.
+        </Text>
+      )}
 
       <Button label="Add to diary" onPress={save} style={styles.saveBtn} />
+      {estimate && (
+        <Button
+          label={savedAsCustom ? 'Saved to My Foods' : 'Save as custom food'}
+          variant="secondary"
+          disabled={savedAsCustom}
+          onPress={() => void saveAsCustom()}
+        />
+      )}
     </ScrollView>
   );
 }
@@ -180,6 +242,18 @@ function makeStyles(p: Palette) {
     photo: { width: '100%', height: 200, borderRadius: radius.lg, backgroundColor: p.surfaceAlt },
     name: { color: p.text, fontSize: font.size.xxl, fontFamily: font.family.uiBold },
     category: { color: p.textMuted, fontSize: font.size.md, marginTop: 2 },
+    nameInput: {
+      color: p.text,
+      fontSize: font.size.xxl,
+      fontFamily: font.family.uiBold,
+      padding: 0,
+    },
+    aiCaveat: {
+      color: p.textFaint,
+      fontSize: font.size.xs,
+      lineHeight: 16,
+      marginTop: spacing.xs,
+    },
     titleRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.md },
     titleText: { flex: 1 },
     starBtn: {

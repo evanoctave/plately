@@ -20,6 +20,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { CompositeScreenProps } from '@react-navigation/native';
 
+import type { AiEstimate } from '../ai/types';
 import type { EntrySource } from '../db/database';
 
 /**
@@ -39,6 +40,7 @@ import type { EntrySource } from '../db/database';
  *   Analyze            — recognizer running on the captured photo
  *   Search             — manual food search
  *   ConfirmFood        — adjust grams + add to diary
+ *   AiProvider         — bring-your-own-key setup for AI meal analysis
  *   DayDetail          — drill-down into one day's log
  *   BarcodeScan        — fullscreen barcode scanner
  *   ...and so on (one entry per screen below).
@@ -53,12 +55,10 @@ export type RootStackParamList = {
   Camera: undefined;
   Analyze: { photoUri: string };
   Search: undefined;
-  ConfirmFood: {
-    foodId: string;
-    photoUri?: string;
-    source: EntrySource;
-    suggestedGrams?: number;
-  };
+  // Either a catalog food by id, or a one-off AI estimate with no catalog entry.
+  ConfirmFood:
+    | { foodId: string; photoUri?: string; source: EntrySource; suggestedGrams?: number }
+    | { aiEstimate: AiEstimate; photoUri?: string; source: EntrySource };
   DayDetail: { day: string };
   AddCustomFood: undefined;
   MyFoods: undefined;
@@ -69,6 +69,7 @@ export type RootStackParamList = {
   Achievements: undefined;
   RecipeBuilder: undefined;
   Appearance: undefined;
+  AiProvider: undefined;
   PlatelyPlus: undefined;
   Fasting: undefined;
   GoalPhases: undefined;
