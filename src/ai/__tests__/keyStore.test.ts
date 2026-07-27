@@ -1,10 +1,7 @@
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const SecureStore = require('expo-secure-store');
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const AsyncStorage = require('@react-native-async-storage/async-storage');
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
 
-const mockSecureStore = new Map<string, string>();
-const mockAsyncStore = new Map<string, string>();
+import { saveKey, getKey, clearKey, clearAllKeys, maskKey } from '../keyStore';
 
 jest.mock('expo-secure-store', () => ({
   WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'WHEN_UNLOCKED_THIS_DEVICE_ONLY',
@@ -19,20 +16,21 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   removeItem: jest.fn(),
 }));
 
-import { saveKey, getKey, clearKey, clearAllKeys, maskKey } from '../keyStore';
+const mockSecureStore = new Map<string, string>();
+const mockAsyncStore = new Map<string, string>();
 
 describe('keyStore', () => {
   beforeEach(() => {
     mockSecureStore.clear();
     mockAsyncStore.clear();
 
-    SecureStore.getItemAsync.mockImplementation(async (k: string) => mockSecureStore.get(k) ?? null);
-    SecureStore.setItemAsync.mockImplementation(async (k: string, v: string) => void mockSecureStore.set(k, v));
-    SecureStore.deleteItemAsync.mockImplementation(async (k: string) => void mockSecureStore.delete(k));
+    jest.mocked(SecureStore.getItemAsync).mockImplementation(async (k) => mockSecureStore.get(k) ?? null);
+    jest.mocked(SecureStore.setItemAsync).mockImplementation(async (k, v) => void mockSecureStore.set(k, v));
+    jest.mocked(SecureStore.deleteItemAsync).mockImplementation(async (k) => void mockSecureStore.delete(k));
 
-    AsyncStorage.getItem.mockImplementation(async (k: string) => mockAsyncStore.get(k) ?? null);
-    AsyncStorage.setItem.mockImplementation(async (k: string, v: string) => void mockAsyncStore.set(k, v));
-    AsyncStorage.removeItem.mockImplementation(async (k: string) => void mockAsyncStore.delete(k));
+    jest.mocked(AsyncStorage.getItem).mockImplementation(async (k) => mockAsyncStore.get(k) ?? null);
+    jest.mocked(AsyncStorage.setItem).mockImplementation(async (k, v) => void mockAsyncStore.set(k, v));
+    jest.mocked(AsyncStorage.removeItem).mockImplementation(async (k) => void mockAsyncStore.delete(k));
   });
 
   it('round-trips a key per provider', async () => {

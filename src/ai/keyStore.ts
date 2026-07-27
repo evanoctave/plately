@@ -10,7 +10,7 @@
 
 import * as SecureStore from 'expo-secure-store';
 
-import type { AiProvider } from './types';
+import { AI_PROVIDERS, type AiProvider } from './types';
 
 const PREFIX = 'evoeat.ai.key.';
 
@@ -37,9 +37,7 @@ export async function clearKey(provider: AiProvider): Promise<void> {
 }
 
 export async function clearAllKeys(): Promise<void> {
-  await Promise.all(
-    (['openai', 'gemini', 'anthropic'] as AiProvider[]).map((p) => clearKey(p)),
-  );
+  await Promise.all(AI_PROVIDERS.map((p) => clearKey(p)));
 }
 
 /** Display form. There is deliberately no way to reveal the full key. */
