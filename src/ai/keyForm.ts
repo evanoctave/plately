@@ -29,8 +29,8 @@ export type KeyFormAction =
   | { type: 'pickModel'; model: string }
   | { type: 'setApiKey'; apiKey: string }
   | { type: 'testStart' }
-  | { type: 'testOk' }
-  | { type: 'testFail'; error: string }
+  | { type: 'testOk'; provider: AiProvider; model: string; apiKey: string }
+  | { type: 'testFail'; provider: AiProvider; model: string; apiKey: string; error: string }
   | { type: 'clearEntry' };
 
 export function initialKeyFormState(
@@ -46,6 +46,17 @@ export function initialKeyFormState(
     verified: false,
     error: null,
   };
+}
+
+function isStale(
+  state: KeyFormState,
+  result: { provider: AiProvider; model: string; apiKey: string },
+): boolean {
+  return (
+    state.provider !== result.provider ||
+    state.model !== result.model ||
+    state.apiKey !== result.apiKey
+  );
 }
 
 export function keyFormReducer(state: KeyFormState, action: KeyFormAction): KeyFormState {
@@ -67,9 +78,14 @@ export function keyFormReducer(state: KeyFormState, action: KeyFormAction): KeyF
       return { ...state, apiKey: action.apiKey, verified: false, error: null };
     case 'testStart':
       return { ...state, testing: true, error: null };
+    // A verification that lands after the user has already changed the
+    // provider, model, or key proves nothing about what is on screen now.
+    // Honouring it would mark an empty key verified and let Save write it.
     case 'testOk':
+      if (isStale(state, action)) return state;
       return { ...state, testing: false, verified: true, error: null };
     case 'testFail':
+      if (isStale(state, action)) return state;
       return { ...state, testing: false, verified: false, error: action.error };
     case 'clearEntry':
       return { ...state, apiKey: '', verified: false, error: null };

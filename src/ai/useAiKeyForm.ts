@@ -42,19 +42,29 @@ export function useAiKeyForm() {
   const clearEntry = useCallback(() => dispatch({ type: 'clearEntry' }), []);
 
   const test = useCallback(async () => {
+    const { provider, model, apiKey } = state;
     dispatch({ type: 'testStart' });
     try {
-      await verifyKey(state.provider, state.model, state.apiKey);
-      dispatch({ type: 'testOk' });
+      await verifyKey(provider, model, apiKey);
+      dispatch({ type: 'testOk', provider, model, apiKey });
     } catch (e) {
-      dispatch({ type: 'testFail', error: messageFor(e) });
+      dispatch({ type: 'testFail', provider, model, apiKey, error: messageFor(e) });
     }
-  }, [state.provider, state.model, state.apiKey]);
+  }, [state]);
 
+  // Returns false when the keychain write fails, so a caller that advances on
+  // success does not advance past a key that was never stored.
   const save = useCallback(async () => {
-    await persistKey(state.provider, state.model, state.apiKey);
+    const { provider, model, apiKey } = state;
+    try {
+      await persistKey(provider, model, apiKey);
+    } catch (e) {
+      dispatch({ type: 'testFail', provider, model, apiKey, error: messageFor(e) });
+      return false;
+    }
     dispatch({ type: 'clearEntry' });
-  }, [state.provider, state.model, state.apiKey]);
+    return true;
+  }, [state]);
 
   return {
     ...state,

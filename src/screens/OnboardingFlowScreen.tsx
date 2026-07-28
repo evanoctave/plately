@@ -244,7 +244,11 @@ export function OnboardingFlowScreen({ navigation }: RootStackScreenProps<'Onboa
   };
 
   const saveAiKeyThenNext = async () => {
-    await aiForm.save();
+    if (await aiForm.save()) next();
+  };
+
+  const skipAiKey = () => {
+    aiForm.clearEntry();
     next();
   };
 
@@ -426,7 +430,7 @@ export function OnboardingFlowScreen({ navigation }: RootStackScreenProps<'Onboa
           {stepId === 'ai' && (
             <Question
               title="Want sharper photo analysis?"
-              subtitle="Connect an AI account you already have and EvoEat reads the food, the portion, and full nutrition straight off a photo. Skip this and analysis runs free on your device."
+              subtitle="Connect an AI account you already have and EvoEat reads the food, the portion, and full nutrition straight off a photo. Your key stays on this device and is sent only to the provider you pick. Skip this and analysis runs free on your device."
               styles={styles}
             >
               <AiKeyFields form={aiForm} />
@@ -463,7 +467,7 @@ export function OnboardingFlowScreen({ navigation }: RootStackScreenProps<'Onboa
                 </Text>
               </Pressable>
               <Pressable
-                onPress={next}
+                onPress={skipAiKey}
                 style={styles.ctaSecondary}
                 accessibilityRole="button"
                 accessibilityLabel="Skip AI setup"

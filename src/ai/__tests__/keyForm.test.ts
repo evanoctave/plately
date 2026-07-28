@@ -42,6 +42,9 @@ const VERIFIED: KeyFormState = {
   error: null,
 };
 
+/** The provider/model/key a test result carries, matching VERIFIED. */
+const TESTED = { provider: 'openai' as const, model: 'gpt-4o-mini', apiKey: 'sk-live-abcd' };
+
 describe('initialKeyFormState', () => {
   it('defaults to OpenAI and its cheapest model when nothing is saved', () => {
     expect(initialKeyFormState(null, null)).toEqual({
@@ -99,16 +102,33 @@ describe('keyFormReducer', () => {
 
   it('testOk verifies and stops the spinner', () => {
     const testing = { ...VERIFIED, testing: true, verified: false };
-    expect(keyFormReducer(testing, { type: 'testOk' })).toMatchObject({
+    expect(keyFormReducer(testing, { type: 'testOk', ...TESTED })).toMatchObject({
       testing: false, verified: true, error: null,
     });
   });
 
   it('testFail records the message and leaves the form unverified', () => {
     const testing = { ...VERIFIED, testing: true, verified: false };
-    expect(keyFormReducer(testing, { type: 'testFail', error: 'nope' })).toMatchObject({
+    expect(keyFormReducer(testing, { type: 'testFail', ...TESTED, error: 'nope' })).toMatchObject({
       testing: false, verified: false, error: 'nope',
     });
+  });
+
+  // Without this the user could switch provider mid-test, land a stale pass on
+  // a now-empty key, and save that empty string to the keychain.
+  it('ignores a testOk for a provider the user has already switched away from', () => {
+    const switched = { ...VERIFIED, provider: 'gemini' as const, apiKey: '', testing: true, verified: false };
+    expect(keyFormReducer(switched, { type: 'testOk', ...TESTED })).toBe(switched);
+  });
+
+  it('ignores a testOk for a key the user has since edited', () => {
+    const edited = { ...VERIFIED, apiKey: 'sk-live-abcde', testing: true, verified: false };
+    expect(keyFormReducer(edited, { type: 'testOk', ...TESTED })).toBe(edited);
+  });
+
+  it('ignores a testFail for a model the user has since changed', () => {
+    const edited = { ...VERIFIED, model: 'gpt-4o', testing: true, verified: false };
+    expect(keyFormReducer(edited, { type: 'testFail', ...TESTED, error: 'nope' })).toBe(edited);
   });
 
   it('clearEntry wipes the key out of memory', () => {
