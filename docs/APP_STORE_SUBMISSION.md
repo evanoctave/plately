@@ -111,8 +111,8 @@ AI PHOTO ANALYSIS IS OPTIONAL
   user chose, and we never hold or proxy the key. Any billing is between the
   user and that provider. This step has a "Skip — use the free on-device
   model" button. With no key, meal photos are analyzed by an on-device
-  Core ML/TFLite classifier at no cost. The demo account has no API key
-  configured, which is the normal default state.
+  TensorFlow Lite classifier at no cost, with no network request at all. The
+  demo account has no API key configured, which is the normal default state.
 
 IN-APP PURCHASES
   EvoEat+ subscriptions run against the StoreKit sandbox automatically for
