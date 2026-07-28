@@ -71,10 +71,54 @@ eas submit --platform ios --latest
 - **Encryption**: `ITSAppUsesNonExemptEncryption = false` is already set in
   `app.json` (only standard HTTPS is used), so no export compliance docs are
   required.
-- **Demo**: the app is fully functional offline and account-free, so a demo
-  account is not strictly required — note this in "Review Notes." If you ship
-  cloud sync and want the reviewer to exercise it, provide a test account and
-  steps. For IAP, the reviewer uses the sandbox automatically.
+- **Demo account**: required. App Review returned an earlier build asking for
+  one, because the app presents a sign-in screen even though it can be used
+  without an account. Create it once:
+
+  ```bash
+  npm run create-review-account -- appreview@yourdomain.com
+  ```
+
+  The script prints an email and password. If your Supabase project has email
+  confirmation enabled it will say so — confirm the user in the dashboard
+  (Authentication → Users) before submitting, or the reviewer cannot sign in.
+
+## 5a. Review Notes
+
+Paste this into App Store Connect → App Review Information → Notes, filling in
+the credentials the script printed:
+
+````text
+DEMO ACCOUNT
+  Email:    <paste>
+  Password: <paste>
+
+SIGNING IN
+  Launch the app, tap Get Started, and answer or skip through the setup
+  questions. On the final "Save your progress" screen, tick the Terms
+  checkbox, tap "Continue with email", and enter the credentials above.
+
+NO ACCOUNT IS REQUIRED
+  The same screen offers "Skip — use without an account". Every core feature
+  — food logging, barcode scanning, photo analysis, insights, fasting — works
+  fully offline with no account. An account only adds cloud sync across
+  devices.
+
+AI PHOTO ANALYSIS IS OPTIONAL
+  During setup the app offers to connect your own OpenAI, Google Gemini, or
+  Anthropic API key. This is bring-your-own-key: the user's key is stored in
+  the device keychain, photos go directly from the device to the provider the
+  user chose, and we never hold or proxy the key. Any billing is between the
+  user and that provider. This step has a "Skip — use the free on-device
+  model" button. With no key, meal photos are analyzed by an on-device
+  Core ML/TFLite classifier at no cost. The demo account has no API key
+  configured, which is the normal default state.
+
+IN-APP PURCHASES
+  EvoEat+ subscriptions run against the StoreKit sandbox automatically for
+  review builds. The paywall exposes Restore Purchases. The core tracker is
+  free; Plus adds meal planning, goal phases, and sync.
+````
 
 ## 6. Required assets
 
