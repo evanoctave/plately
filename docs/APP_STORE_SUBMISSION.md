@@ -94,15 +94,17 @@ DEMO ACCOUNT
   Password: <paste>
 
 SIGNING IN
-  Launch the app, tap Get Started, and answer or skip through the setup
-  questions. On the final "Save your progress" screen, tick the Terms
-  checkbox, tap "Continue with email", and enter the credentials above.
+  On the first screen, tap "Already have an account? Sign In" underneath the
+  "Get started" button. On the "Welcome back" screen, tick the Terms
+  checkbox, tap "Sign in with email", enter the credentials above, and tap
+  "Sign in".
 
 NO ACCOUNT IS REQUIRED
-  The same screen offers "Skip — use without an account". Every core feature
-  — food logging, barcode scanning, photo analysis, insights, fasting — works
-  fully offline with no account. An account only adds cloud sync across
-  devices.
+  That same screen offers "Skip — use without an account", and tapping
+  "Get started" instead walks through the setup questions without ever
+  requiring one. Every core feature — food logging, barcode scanning, photo
+  analysis, insights, fasting — works fully offline with no account. An
+  account only adds cloud sync across devices.
 
 AI PHOTO ANALYSIS IS OPTIONAL
   During setup the app offers to connect your own OpenAI, Google Gemini, or
