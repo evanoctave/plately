@@ -86,12 +86,22 @@ containing a copy-paste block for App Store Connect:
 
 ### Part 2 — Onboarding key step
 
-**`src/ai/useAiKeyForm.ts`** — a hook owning everything `AiProviderScreen`
-currently keeps in local state:
+Jest here runs `testEnvironment: node`, matches only `**/__tests__/**/*.test.ts`,
+and has no React renderer installed. So the shared logic splits in two: a
+React-free module that holds every rule and gets tested, and a hook that only
+binds it to React and gets none.
+
+**`src/ai/keyForm.ts`** — the reducer (`KeyFormState`, `KeyFormAction`,
+`initialKeyFormState`, `keyFormReducer`, `isCustomModel`), the error copy
+(`messageFor`, moved out of `AiProviderScreen`), and the two async edges
+(`verifyKey`, `persistKey`).
+
+**`src/ai/useAiKeyForm.ts`** — a `useReducer` binding exposing everything
+`AiProviderScreen` currently keeps in local state:
 
 ```
 provider, model, apiKey, testing, verified, error, customModel
-setApiKey, pickProvider, pickModel, test(), save(), reset()
+setApiKey, pickProvider, pickModel, test(), save(), clearEntry()
 ```
 
 Behavioral contract, carried over unchanged from the current screen:
@@ -161,16 +171,20 @@ onboarding with no change.
 
 ## Testing
 
-New: `src/ai/__tests__/useAiKeyForm.test.ts`
+New: `src/ai/__tests__/keyForm.test.ts`
 
 - switching provider clears the key, resets the model to that provider's
   default, and drops `verified`
-- editing the key after a successful test drops `verified`
-- a successful `test()` sets `verified` and leaves `error` null
-- a rejected key sets the invalid-key message and leaves `verified` false
-- `save()` calls `saveKey` and `setConfigured` with the trimmed provider/model
-  pair, then clears the in-memory key
-- a `testKey` that never settles rejects on the timeout
+- editing the key or the model after a successful test drops `verified`
+- `messageFor` maps each `AiErrorCode` to its own copy and passes an HTTP body
+  through untouched
+- `verifyKey` trims the key and substitutes the provider default for a blank
+  model
+- `verifyKey` rejects with `AiError('network')` when the provider never answers
+- `persistKey` calls `saveKey` then `setConfigured` with the provider/model pair
+
+The hook and both `.tsx` files get no unit tests — they hold no rules, and the
+Jest config reaches neither.
 
 Regression: the existing `src/ai/__tests__/useAiProvider.test.ts` and
 `keyStore.test.ts` must pass untouched — they define the contract the extraction
