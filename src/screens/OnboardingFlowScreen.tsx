@@ -13,6 +13,8 @@ import Animated, {
 import { spacing, font, radius, shadow } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
 import { useSettings } from '../state/useSettings';
+import { AiKeyFields } from '../components/AiKeyFields';
+import { useAiKeyForm } from '../ai/useAiKeyForm';
 import {
   DIRECTION_LABELS, computeGoals, feetInchesToCm, lbToKg,
   type Sex, type ActivityLevel, type GoalDirection,
@@ -53,12 +55,12 @@ const SOURCE_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
 type StepId =
   | 'sex' | 'workouts' | 'tried' | 'birth' | 'height' | 'weight'
   | 'goal' | 'target' | 'speed' | 'trainer' | 'diet'
-  | 'obstacles' | 'referral' | 'notifications';
+  | 'obstacles' | 'referral' | 'ai' | 'notifications';
 
 const STEPS: StepId[] = [
   'sex', 'workouts', 'tried', 'birth', 'height', 'weight',
   'goal', 'target', 'speed', 'trainer', 'diet',
-  'obstacles', 'referral', 'notifications',
+  'obstacles', 'referral', 'ai', 'notifications',
 ];
 
 function makeStyles(p: ReturnType<typeof useTheme>) {
@@ -137,6 +139,12 @@ function makeStyles(p: ReturnType<typeof useTheme>) {
       paddingVertical: spacing.md + 2, alignItems: 'center',
     },
     ctaDisabled: { opacity: 0.35 },
+    ctaSecondary: {
+      backgroundColor: p.surface, borderRadius: radius.pill,
+      paddingVertical: spacing.md + 2, alignItems: 'center',
+      borderWidth: 1.5, borderColor: p.border,
+    },
+    ctaSecondaryText: { color: p.text, fontSize: font.size.md, fontFamily: font.family.uiSemibold },
     ctaText: { color: p.white, fontSize: font.size.md, fontFamily: font.family.uiBold },
   });
 }
@@ -173,6 +181,7 @@ export function OnboardingFlowScreen({ navigation }: RootStackScreenProps<'Onboa
   const [diet, setDiet] = useState<string | null>(null);
   const [obstacles, setObstacles] = useState<string[]>([]);
   const [referral, setReferral] = useState<string | null>(null);
+  const aiForm = useAiKeyForm();
 
   const styles = useMemo(() => makeStyles(p), [p]);
 
@@ -232,6 +241,11 @@ export function OnboardingFlowScreen({ navigation }: RootStackScreenProps<'Onboa
     } else {
       setIdx(idx + 1);
     }
+  };
+
+  const saveAiKeyThenNext = async () => {
+    await aiForm.save();
+    next();
   };
 
   const back = () => {
@@ -409,6 +423,16 @@ export function OnboardingFlowScreen({ navigation }: RootStackScreenProps<'Onboa
             </Question>
           )}
 
+          {stepId === 'ai' && (
+            <Question
+              title="Want sharper photo analysis?"
+              subtitle="Connect an AI account you already have and EvoEat reads the food, the portion, and full nutrition straight off a photo. Skip this and analysis runs free on your device."
+              styles={styles}
+            >
+              <AiKeyFields form={aiForm} />
+            </Question>
+          )}
+
           {stepId === 'notifications' && (
             <Question title="Stay on track with EvoEat notifications" subtitle="We'll remind you to log meals and check in on your streak." styles={styles}>
               <View style={styles.notifPreview}>
@@ -423,15 +447,41 @@ export function OnboardingFlowScreen({ navigation }: RootStackScreenProps<'Onboa
         </ScrollView>
 
         <View style={styles.footer}>
-          <Pressable
-            disabled={!canContinue}
-            onPress={next}
-            style={[styles.cta, !canContinue && styles.ctaDisabled]}
-            accessibilityRole="button"
-            accessibilityLabel="Continue"
-          >
-            <Text style={styles.ctaText}>Continue</Text>
-          </Pressable>
+          {stepId === 'ai' ? (
+            <View style={{ gap: spacing.sm }}>
+              <Pressable
+                disabled={aiForm.apiKey.trim().length === 0 || aiForm.testing}
+                onPress={() => void (aiForm.verified ? saveAiKeyThenNext() : aiForm.test())}
+                style={[
+                  styles.cta,
+                  (aiForm.apiKey.trim().length === 0 || aiForm.testing) && styles.ctaDisabled,
+                ]}
+                accessibilityRole="button"
+              >
+                <Text style={styles.ctaText}>
+                  {aiForm.testing ? 'Testing…' : aiForm.verified ? 'Save & continue' : 'Test connection'}
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={next}
+                style={styles.ctaSecondary}
+                accessibilityRole="button"
+                accessibilityLabel="Skip AI setup"
+              >
+                <Text style={styles.ctaSecondaryText}>Skip — use the free on-device model</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <Pressable
+              disabled={!canContinue}
+              onPress={next}
+              style={[styles.cta, !canContinue && styles.ctaDisabled]}
+              accessibilityRole="button"
+              accessibilityLabel="Continue"
+            >
+              <Text style={styles.ctaText}>Continue</Text>
+            </Pressable>
+          )}
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
