@@ -12,6 +12,7 @@
     "lint": "ESLINT_USE_FLAT_CONFIG=false eslint . --ext .ts,.tsx",
     "test": "jest",
     "fetch-model": "node scripts/fetch-model.mjs",
+    "create-review-account": "node scripts/create-review-account.mjs",
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
