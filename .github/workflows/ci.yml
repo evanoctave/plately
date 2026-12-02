@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -29,11 +32,13 @@ jobs:
       - name: Tests
         run: npm test
 
-      # Gate on critical only: two high findings (@xmldom/xmldom, tar) are
-      # pinned by Expo SDK 52 build tooling and unfixable until the expo@57
-      # upgrade. Tighten back to --audit-level=high after that.
+      # Gate on critical only: several high findings are pinned by Expo SDK 52 build
+      # tooling and unfixable until the expo@57 upgrade. GHSA-23hp-3jrh-7fpw (tar <=7.5.18
+      # decompression DoS) is allowlisted for the same reason: @expo/cli 0.22 only works with
+      # tar 6 (tar 7/8 break `expo prebuild`), and it only extracts npm template tarballs at
+      # build time. Remove the allowlist and tighten to --high after the expo@57 upgrade.
       - name: Dependency audit
-        run: npm audit --audit-level=critical
+        run: npx --yes audit-ci@7 --critical --allowlist GHSA-23hp-3jrh-7fpw
 
       - name: Secret scan (full history)
         uses: gitleaks/gitleaks-action@v2

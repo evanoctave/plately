@@ -163,6 +163,11 @@ the automated checks can't reach — run the
 **[device test checklist](docs/DEVICE_TEST_CHECKLIST.md)** on real hardware
 before shipping.
 
+**EAS cloud builds don't see your `.env`** (it's gitignored, so it isn't uploaded). Set
+`SUPABASE_URL`, `SUPABASE_ANON_KEY` and `REVENUECAT_IOS_KEY` as EAS environment variables for the
+`production` environment (`eas env:create`), or the build ships with `null` keys and sync/IAP silently
+do nothing. Also add the `EXPO_TOKEN` repo secret for `.github/workflows/eas-build.yml`.
+
 ## Disclaimer
 
 EvoEat gives **approximate** estimates for general wellness only. It is not a
