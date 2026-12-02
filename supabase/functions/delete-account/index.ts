@@ -50,7 +50,9 @@ Deno.serve(async (req) => {
   // Cascade deletes every row this user owns across all synced tables.
   const { error: deleteError } = await admin.auth.admin.deleteUser(userData.user.id);
   if (deleteError) {
-    return json({ error: deleteError.message }, 500);
+    // Log the admin API error server-side; don't hand internals to the client.
+    console.error('deleteUser failed', deleteError);
+    return json({ error: 'Could not delete account, try again later' }, 500);
   }
 
   return json({ ok: true }, 200);
