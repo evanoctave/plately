@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useTheme } from '../theme/ThemeContext';
 import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Alert } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '../components/Icon';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { addDays, format } from 'date-fns';
@@ -11,6 +11,8 @@ import { Card, SectionTitle } from '../components/Card';
 import { Button } from '../components/Button';
 import { MacroBars } from '../components/MacroBars';
 import { PlusLock } from '../components/PlusLock';
+import { EmptyState } from '../components/EmptyState';
+import { Tap } from '../components/Tap';
 import { spacing, font, radius } from '../theme';
 import { usePlus } from '../state/usePlus';
 import { useSettings } from '../state/useSettings';
@@ -141,16 +143,21 @@ function MealPlanner() {
             const on = d === selectedDay;
             const date = new Date(`${d}T00:00:00`);
             return (
-              <Pressable
+              <Tap
                 key={d}
                 onPress={() => setSelectedDay(d)}
+                haptic="selection"
+                scaleTo={0.94}
                 style={[styles.dayChip, on && { backgroundColor: accent, borderColor: accent }]}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={format(date, 'EEEE, MMMM d')}
               >
                 <Text style={[styles.dayChipDow, on && styles.dayChipOn]}>
                   {i === 0 ? 'Today' : format(date, 'EEE')}
                 </Text>
                 <Text style={[styles.dayChipNum, on && styles.dayChipOn]}>{format(date, 'd')}</Text>
-              </Pressable>
+              </Tap>
             );
           })}
         </ScrollView>
@@ -173,7 +180,7 @@ function MealPlanner() {
 
         <SectionTitle>Add to this day</SectionTitle>
         <View style={styles.searchWrap}>
-          <Ionicons name="search" size={18} color={p.textFaint} />
+          <Icon name="search" size={18} color={p.textFaint} />
           <TextInput
             style={styles.searchInput}
             placeholder="Search foods to plan"
@@ -184,7 +191,7 @@ function MealPlanner() {
           />
           {query.length > 0 && (
             <Pressable onPress={() => setQuery('')} hitSlop={8}>
-              <Ionicons name="close-circle" size={18} color={p.textFaint} />
+              <Icon name="close-circle" size={18} color={p.textFaint} />
             </Pressable>
           )}
         </View>
@@ -194,13 +201,13 @@ function MealPlanner() {
             {results.map((f, i) => (
               <View key={f.id}>
                 {i > 0 && <View style={styles.divider} />}
-                <Pressable style={styles.resultRow} onPress={() => void addFood(f)}>
+                <Tap style={styles.resultRow} onPress={() => void addFood(f)} scaleTo={0.99} dimTo={0.7} accessibilityRole="button" accessibilityLabel={`Add ${f.name}`}>
                   <View style={styles.resultBody}>
                     <Text style={styles.resultName} numberOfLines={1}>{f.name}</Text>
                     <Text style={styles.resultMeta}>{f.servingLabel}</Text>
                   </View>
-                  <Ionicons name="add-circle" size={24} color={accent} />
-                </Pressable>
+                  <Icon name="plus-circle" size={24} color={accent} />
+                </Tap>
               </View>
             ))}
           </Card>
@@ -208,10 +215,7 @@ function MealPlanner() {
 
         <SectionTitle>Planned</SectionTitle>
         {items.length === 0 ? (
-          <Card style={styles.empty}>
-            <Ionicons name="calendar-outline" size={28} color={p.textFaint} />
-            <Text style={styles.emptyText}>Nothing planned for this day yet.</Text>
-          </Card>
+          <EmptyState icon="calendar" title="Nothing planned yet" hint="Search above to add foods to this day." compact />
         ) : (
           <>
             <Card style={styles.planList}>
@@ -224,7 +228,7 @@ function MealPlanner() {
                       <Text style={styles.planMeta}>{fmtInt(item.grams)} g · {fmtInt(item.calories)} kcal</Text>
                     </View>
                     <Pressable onPress={() => void removeItem(item.id)} hitSlop={8} accessibilityLabel={`Remove ${item.name}`}>
-                      <Ionicons name="close-circle-outline" size={22} color={p.textFaint} />
+                      <Icon name="close-circle" size={22} color={p.textFaint} />
                     </Pressable>
                   </View>
                 </View>
@@ -262,7 +266,7 @@ function makeStyles(p: ReturnType<typeof useTheme>) {
     },
     dayChipDow: { color: p.textMuted, fontSize: font.size.xs, fontFamily: font.family.uiMedium },
     dayChipNum: { color: p.text, fontSize: font.size.lg, fontFamily: font.family.monoBold },
-    dayChipOn: { color: p.white },
+    dayChipOn: { color: p.onAccent },
     projection: { gap: spacing.md },
     projHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
     projTitle: { color: p.textMuted, fontSize: font.size.sm, fontFamily: font.family.uiSemibold, textTransform: 'uppercase', letterSpacing: 0.6 },

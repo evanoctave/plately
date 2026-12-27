@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, Pressable, Alert } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, Text, StyleSheet, ScrollView, TextInput, Alert } from 'react-native';
+import { Icon } from '../components/Icon';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Card, SectionTitle } from '../components/Card';
 import { Button } from '../components/Button';
+import { Tap } from '../components/Tap';
 import { spacing, font, radius } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
 import { useSettings } from '../state/useSettings';
@@ -79,7 +80,7 @@ export function RecipeBuilderScreen({ navigation }: RootStackScreenProps<'Recipe
       per100g,
     });
     await refreshCustomFoods();
-    Alert.alert('Recipe saved', `"${name.trim()}" is now in your foods — log it like any other.`, [
+    Alert.alert('Recipe saved', `"${name.trim()}" is now in your foods. Log it like any other.`, [
       { text: 'Done', onPress: () => navigation.goBack() },
     ]);
   };
@@ -99,7 +100,7 @@ export function RecipeBuilderScreen({ navigation }: RootStackScreenProps<'Recipe
 
         <SectionTitle>Add ingredients</SectionTitle>
         <View style={styles.searchWrap}>
-          <Ionicons name="search" size={18} color={p.textMuted} />
+          <Icon name="search" size={18} color={p.textMuted} />
           <TextInput
             style={styles.searchInput}
             placeholder="Search foods to add"
@@ -114,15 +115,12 @@ export function RecipeBuilderScreen({ navigation }: RootStackScreenProps<'Recipe
             {results.map((f, i) => (
               <View key={f.id}>
                 {i > 0 && <View style={styles.divider} />}
-                <Pressable
-                  style={({ pressed }) => [styles.resultRow, pressed && { opacity: 0.6 }]}
-                  onPress={() => addIngredient(f)}
-                >
+                <Tap style={styles.resultRow} onPress={() => addIngredient(f)} haptic="light" scaleTo={0.99} dimTo={0.7} accessibilityRole="button" accessibilityLabel={`Add ${f.name}`}>
                   <Text style={styles.resultName} numberOfLines={1}>
                     {f.name}
                   </Text>
-                  <Ionicons name="add-circle" size={22} color={accent} />
-                </Pressable>
+                  <Icon name="plus-circle" size={22} color={accent} />
+                </Tap>
               </View>
             ))}
           </Card>
@@ -145,9 +143,9 @@ export function RecipeBuilderScreen({ navigation }: RootStackScreenProps<'Recipe
                     maxLength={5}
                   />
                   <Text style={styles.gramsUnit}>g</Text>
-                  <Pressable onPress={() => remove(ing.key)} hitSlop={8}>
-                    <Ionicons name="close-circle" size={20} color={p.textFaint} />
-                  </Pressable>
+                  <Tap onPress={() => remove(ing.key)} hitSlop={8} scaleTo={0.85} accessibilityRole="button" accessibilityLabel={`Remove ${ing.food.name}`}>
+                    <Icon name="close-circle" size={20} color={p.textFaint} />
+                  </Tap>
                 </View>
               </View>
             ))}
@@ -167,10 +165,10 @@ export function RecipeBuilderScreen({ navigation }: RootStackScreenProps<'Recipe
           <Card style={[styles.card, styles.totalsCard]}>
             <Text style={styles.totalsTitle}>Per serving</Text>
             <View style={styles.macroRow}>
-              <Macro label="Cal" value={`${Math.round(perServing('calories'))}`} accent={accent} styles={styles} />
-              <Macro label="Protein" value={`${perServing('protein')}g`} accent={accent} styles={styles} />
-              <Macro label="Carbs" value={`${perServing('carbs')}g`} accent={accent} styles={styles} />
-              <Macro label="Fat" value={`${perServing('fat')}g`} accent={accent} styles={styles} />
+              <Macro label="kcal" value={`${Math.round(perServing('calories'))}`} styles={styles} p={p} />
+              <Macro label="Protein" value={`${perServing('protein')} g`} styles={styles} p={p} />
+              <Macro label="Carbs" value={`${perServing('carbs')} g`} styles={styles} p={p} />
+              <Macro label="Fat" value={`${perServing('fat')} g`} styles={styles} p={p} />
             </View>
             <Text style={styles.totalsMeta}>
               {servingsNum} serving{servingsNum > 1 ? 's' : ''} · {Math.round(totalGrams)} g total
@@ -184,10 +182,10 @@ export function RecipeBuilderScreen({ navigation }: RootStackScreenProps<'Recipe
   );
 }
 
-function Macro({ label, value, accent, styles }: { label: string; value: string; accent: string; styles: ReturnType<typeof makeStyles> }) {
+function Macro({ label, value, styles, p }: { label: string; value: string; styles: ReturnType<typeof makeStyles>; p: ReturnType<typeof useTheme> }) {
   return (
     <View style={styles.macro}>
-      <Text style={[styles.macroValue, { color: accent }]}>{value}</Text>
+      <Text style={[styles.macroValue, { color: p.text }]}>{value}</Text>
       <Text style={styles.macroLabel}>{label}</Text>
     </View>
   );
@@ -228,7 +226,7 @@ function makeStyles(p: ReturnType<typeof useTheme>) {
     gramsInput: {
       color: p.text,
       fontSize: font.size.md,
-      fontFamily: font.family.uiSemibold,
+      fontFamily: font.family.monoSemibold,
       textAlign: 'right',
       minWidth: 52,
       backgroundColor: p.surfaceAlt,

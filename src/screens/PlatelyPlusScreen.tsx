@@ -1,57 +1,48 @@
+// =============================================================================
+// PlatelyPlusScreen — EvoEat+ (route name kept for history)
+// =============================================================================
+// What's included, the price, and the legal bits App Review expects. Features
+// are a divided list, not a grid of identical cards.
+
 import { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Alert, ActivityIndicator, Pressable, Image } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, Text, StyleSheet, ScrollView, Alert, ActivityIndicator } from 'react-native';
+import { Icon, type IconName } from '../components/Icon';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { PurchasesPackage } from 'react-native-purchases';
 
 import { Card, SectionTitle } from '../components/Card';
+import { ListGroup, ListRow } from '../components/ListRow';
+import { Logo } from '../components/Logo';
 import { Button } from '../components/Button';
-import { spacing, font, radius } from '../theme';
+import { Tap } from '../components/Tap';
+import { spacing, font, radius, alpha } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
 import { useSettings } from '../state/useSettings';
 import { isPurchasesConfigured } from '../config/env';
 import { getCurrentOffering, purchasePackage, restorePurchases } from '../iap/purchases';
+import { subscriptionOptions } from '../iap/offering';
+import { showToast } from '../state/useToast';
 import type { RootStackScreenProps } from '../navigation/types';
 
 interface PlusFeature {
-  icon: string;
+  icon: IconName;
   title: string;
   description: string;
 }
 
 const FEATURES: PlusFeature[] = [
-  {
-    icon: 'timer',
-    title: 'Fasting timer',
-    description: 'Track intermittent fasting windows — 16:8, OMAD or custom — with a live countdown and streaks.',
-  },
-  {
-    icon: 'trending-up',
-    title: 'Goal phases',
-    description: 'Schedule cut, maintain and bulk phases. Activate one and your daily targets adjust instantly.',
-  },
-  {
-    icon: 'bulb',
-    title: 'Smart Coach',
-    description: 'On-device daily guidance — protein gaps, hydration, sugar and balance — from what you logged.',
-  },
-  {
-    icon: 'calendar',
-    title: 'Meal planner',
-    description: 'Plan meals for the days ahead, preview the nutrition, then log the whole day in one tap.',
-  },
-  {
-    icon: 'cloud-upload',
-    title: 'Cloud sync & backup',
-    description: 'Your diary syncs across your devices. Switch phones and everything comes with you.',
-  },
+  { icon: 'timer', title: 'Fasting timer', description: '16:8, OMAD, or custom windows with a live countdown.' },
+  { icon: 'trend-up', title: 'Goal phases', description: 'Cut, maintain, and bulk presets. Activate one and your targets follow.' },
+  { icon: 'lightbulb', title: 'Smart Coach', description: 'Daily, on-device notes on protein gaps, hydration, and balance.' },
+  { icon: 'calendar', title: 'Meal planner', description: 'Plan days ahead, preview the nutrition, log it all in one tap.' },
+  { icon: 'cloud-upload', title: 'Cloud sync', description: 'Your diary follows you to a new phone.' },
 ];
 
-const PLUS_EXTRAS: { route: 'Fasting' | 'GoalPhases' | 'Coach' | 'MealPlanner'; label: string; sub: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-  { route: 'Fasting', label: 'Fasting timer', sub: 'Track intermittent fasting windows', icon: 'timer-outline' },
-  { route: 'GoalPhases', label: 'Goal phases', sub: 'Cut, maintain & bulk targets', icon: 'trending-up-outline' },
-  { route: 'Coach', label: 'Smart Coach', sub: 'On-device daily guidance', icon: 'bulb-outline' },
-  { route: 'MealPlanner', label: 'Meal planner', sub: 'Plan and pre-log your days', icon: 'calendar-outline' },
+const PLUS_EXTRAS: { route: 'Fasting' | 'GoalPhases' | 'Coach' | 'MealPlanner'; label: string; icon: IconName }[] = [
+  { route: 'Fasting', label: 'Fasting timer', icon: 'timer' },
+  { route: 'GoalPhases', label: 'Goal phases', icon: 'trend-up' },
+  { route: 'Coach', label: 'Smart Coach', icon: 'lightbulb' },
+  { route: 'MealPlanner', label: 'Meal planner', icon: 'calendar' },
 ];
 
 export function PlatelyPlusScreen({ navigation }: RootStackScreenProps<'PlatelyPlus'>) {
@@ -74,14 +65,18 @@ export function PlatelyPlusScreen({ navigation }: RootStackScreenProps<'PlatelyP
     void (async () => {
       try {
         const current = await getCurrentOffering();
-        if (active) setOffering({ monthly: current?.monthly ?? null, annual: current?.annual ?? null });
+        const options = subscriptionOptions(current ? { monthly: current.monthly, annual: current.annual } : null);
+        if (!options) throw new Error('No subscription options are configured.');
+        if (active) setOffering(options);
       } catch {
-        if (active) setError('Could not load subscription options.');
+        // The price card already explains that options are unavailable.
       } finally {
         if (active) setLoading(false);
       }
     })();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [configured]);
 
   const buy = async (pkg: PurchasesPackage | null) => {
@@ -95,7 +90,7 @@ export function PlatelyPlusScreen({ navigation }: RootStackScreenProps<'PlatelyP
       setError(result.error);
       return;
     }
-    if (result.active) Alert.alert('Welcome to EvoEat+', 'All extras are unlocked. Thank you for supporting EvoEat.');
+    if (result.active) showToast({ title: 'Welcome to EvoEat+', detail: 'All extras are unlocked', icon: 'sparkle' });
   };
 
   const restore = async () => {
@@ -107,7 +102,10 @@ export function PlatelyPlusScreen({ navigation }: RootStackScreenProps<'PlatelyP
       setError(result.error);
       return;
     }
-    Alert.alert(result.active ? 'Restored' : 'Nothing to restore', result.active ? 'Your EvoEat+ subscription is active.' : 'No previous purchase was found for this Apple ID.');
+    Alert.alert(
+      result.active ? 'Restored' : 'Nothing to restore',
+      result.active ? 'Your EvoEat+ subscription is active.' : 'No previous purchase was found for this Apple ID.',
+    );
   };
 
   const devUnlock = () => {
@@ -117,132 +115,127 @@ export function PlatelyPlusScreen({ navigation }: RootStackScreenProps<'PlatelyP
     ]);
   };
 
-  const monthlyPrice = offering?.monthly?.product.priceString;
-  const annualPrice = offering?.annual?.product.priceString;
+  const primaryPackage = offering?.monthly ?? offering?.annual ?? null;
+  const primaryPrice = primaryPackage?.product.priceString;
+  const primaryPeriod = offering?.monthly ? 'month' : 'year';
+  const annualPrice = offering?.monthly ? offering.annual?.product.priceString : undefined;
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {/* Hero */}
-        <View style={[styles.hero, { borderColor: accent }]}>
-          <Image
-            source={require('../../assets/icon_plus.png')}
-            style={styles.heroLogo}
-            resizeMode="contain"
-          />
-          <View style={[styles.heroBadge, { backgroundColor: '#B8860B' }]}>
-            <Ionicons name="star" size={13} color="#000" />
-            <Text style={styles.heroBadgeText}>PLATELY+</Text>
-            <Ionicons name="sparkles" size={11} color="#FFF8D6" />
+        <View style={styles.hero}>
+          <Logo size={64} />
+          <View style={[styles.badge, { backgroundColor: alpha(accent, 0.12) }]}>
+            <Icon name="sparkle" size={12} weight="fill" color={accent} />
+            <Text style={[styles.badgeText, { color: accent }]}>EvoEat+</Text>
           </View>
-          <Text style={styles.heroTitle}>Power features, when you want them</Text>
+          <Text style={styles.heroTitle}>More tools, when you want them</Text>
           <Text style={styles.heroSub}>
-            Everything you use today stays free. EvoEat+ adds optional extras and cloud sync,
-            with a small subscription to keep the lights on.
+            Everything you use today stays free. EvoEat+ adds the extras below and cloud sync.
           </Text>
         </View>
 
-        {/* What's included */}
-        {FEATURES.map((f) => (
-          <Card key={f.title} style={styles.featureCard}>
-            <View style={[styles.iconWrap, { backgroundColor: p.surfaceAlt }]}>
-              <Ionicons name={f.icon as never} size={22} color={accent} />
-            </View>
-            <View style={styles.featureBody}>
-              <View style={styles.featureTitleRow}>
-                <Text style={styles.featureTitle}>{f.title}</Text>
-                <Ionicons name="checkmark-circle" size={15} color={accent} />
+        {/* Included */}
+        <SectionTitle>What's included</SectionTitle>
+        <Card style={styles.featureList}>
+          {FEATURES.map((f, i) => (
+            <View key={f.title}>
+              {i > 0 && <View style={styles.divider} />}
+              <View style={styles.feature}>
+                <Icon name={f.icon} size={22} weight="duotone" color={accent} style={styles.featureIcon} />
+                <View style={styles.featureBody}>
+                  <Text style={styles.featureTitle}>{f.title}</Text>
+                  <Text style={styles.featureDesc}>{f.description}</Text>
+                </View>
               </View>
-              <Text style={styles.featureDesc}>{f.description}</Text>
             </View>
-          </Card>
-        ))}
+          ))}
+        </Card>
 
         {/* Paywall */}
         {error && (
           <View style={styles.errorBox}>
-            <Ionicons name="alert-circle" size={16} color={p.red} />
+            <Icon name="warning" size={16} color={p.red} />
             <Text style={styles.errorText}>{error}</Text>
           </View>
         )}
 
+        <SectionTitle>{plusActive ? 'Your plan' : 'Price'}</SectionTitle>
         <Card style={styles.priceCard}>
           {plusActive ? (
             <>
               <View style={styles.activeRow}>
-                <Ionicons name="checkmark-circle" size={20} color={accent} />
-                <Text style={[styles.activeText, { color: accent }]}>EvoEat+ active</Text>
+                <Icon name="check-circle" size={20} weight="fill" color={accent} />
+                <Text style={[styles.activeText, { color: accent }]}>EvoEat+ is active</Text>
               </View>
               <Text style={styles.fineprint}>
-                Manage or cancel anytime from the App Store → your Apple ID → Subscriptions.
+                Manage or cancel anytime in the App Store under your Apple ID, Subscriptions.
               </Text>
             </>
           ) : loading ? (
             <ActivityIndicator color={accent} />
-          ) : configured ? (
+          ) : configured && offering && primaryPackage && primaryPrice ? (
             <>
               <Text style={styles.price}>
-                {monthlyPrice ?? '$3.99'}<Text style={styles.priceUnit}> / month</Text>
+                {primaryPrice}
+                <Text style={styles.priceUnit}> / {primaryPeriod}</Text>
               </Text>
               {annualPrice && <Text style={styles.priceAlt}>or {annualPrice} / year</Text>}
               <Button
-                label={busy ? 'Please wait…' : `Subscribe${monthlyPrice ? ` — ${monthlyPrice}/mo` : ''}`}
-                onPress={() => void buy(offering?.monthly ?? null)}
-                disabled={busy || !offering?.monthly}
+                label={`Subscribe for ${primaryPrice}/${primaryPeriod === 'month' ? 'mo' : 'yr'}`}
+                onPress={() => void buy(primaryPackage)}
+                loading={busy}
                 style={styles.cta}
               />
-              {offering?.annual && (
+              {offering.monthly && offering.annual && (
                 <Button
-                  label={`Best value — ${annualPrice}/yr`}
+                  label={`Annual, ${annualPrice}/yr`}
                   variant="secondary"
                   onPress={() => void buy(offering.annual)}
                   disabled={busy}
                   style={styles.cta}
                 />
               )}
-              <Pressable onPress={() => void restore()} disabled={busy} hitSlop={8}>
+              <Tap onPress={() => void restore()} disabled={busy} hitSlop={8} scaleTo={1} dimTo={0.6}>
                 <Text style={styles.restore}>Restore purchases</Text>
-              </Pressable>
+              </Tap>
               <Text style={styles.fineprint}>
-                Subscription auto-renews until cancelled. The free core of EvoEat — photo
-                recognition, custom foods, insights, export — is never paywalled.
+                Auto-renews until cancelled. Photo recognition, custom foods, insights, and export stay free, always.
               </Text>
               <View style={styles.legalRow}>
-                <Pressable onPress={() => navigation.navigate('Terms')} hitSlop={8}>
+                <Tap onPress={() => navigation.navigate('Terms')} hitSlop={8} scaleTo={1} dimTo={0.6}>
                   <Text style={styles.legalLink}>Terms of Use (EULA)</Text>
-                </Pressable>
+                </Tap>
                 <Text style={styles.legalDot}>·</Text>
-                <Pressable onPress={() => navigation.navigate('PrivacyPolicy')} hitSlop={8}>
+                <Tap onPress={() => navigation.navigate('PrivacyPolicy')} hitSlop={8} scaleTo={1} dimTo={0.6}>
                   <Text style={styles.legalLink}>Privacy Policy</Text>
-                </Pressable>
+                </Tap>
               </View>
             </>
           ) : (
             <>
-              <Text style={styles.unavailable}>Subscriptions aren't available in this build yet.</Text>
+              <Text style={styles.unavailable}>Subscription options are unavailable right now. Please try again later.</Text>
               {__DEV__ && <Button label="Dev unlock (local)" variant="ghost" onPress={devUnlock} style={styles.cta} />}
             </>
           )}
         </Card>
 
-        {/* Quick-access extras */}
-        <SectionTitle>Jump in</SectionTitle>
-        <Card style={styles.extrasCard}>
-          {PLUS_EXTRAS.map((extra, i) => (
-            <View key={extra.route}>
-              {i > 0 && <View style={styles.divider} />}
-              <Pressable style={styles.linkRow} onPress={() => navigation.navigate(extra.route)}>
-                <Ionicons name={extra.icon} size={20} color={plusActive ? accent : p.textMuted} />
-                <View style={styles.extraBody}>
-                  <Text style={styles.linkText}>{extra.label}</Text>
-                  <Text style={styles.extraSub}>{extra.sub}</Text>
-                </View>
-                {!plusActive && <Ionicons name="lock-closed" size={15} color={p.textFaint} />}
-                <Ionicons name="chevron-forward" size={18} color={p.textFaint} />
-              </Pressable>
-            </View>
+        {/* Extras */}
+        <SectionTitle>Open</SectionTitle>
+        <ListGroup>
+          {PLUS_EXTRAS.map((extra) => (
+            <ListRow
+              key={extra.route}
+              icon={extra.icon}
+              iconColor={plusActive ? accent : p.textFaint}
+              title={extra.label}
+              onPress={() => navigation.navigate(extra.route)}
+              trailing={!plusActive ? <Icon name="lock" size={14} color={p.textFaint} /> : undefined}
+              chevron
+            />
           ))}
-        </Card>
+        </ListGroup>
       </ScrollView>
     </SafeAreaView>
   );
@@ -251,63 +244,52 @@ export function PlatelyPlusScreen({ navigation }: RootStackScreenProps<'PlatelyP
 function makeStyles(p: ReturnType<typeof useTheme>) {
   return StyleSheet.create({
     safe: { flex: 1, backgroundColor: p.bg },
-    content: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.sm },
-    hero: {
-      backgroundColor: p.surface,
-      borderRadius: radius.lg,
-      borderWidth: 1,
-      padding: spacing.lg,
-      gap: spacing.sm,
-      marginBottom: spacing.sm,
-      alignItems: 'center',
-    },
-    heroLogo: {
-      width: 90,
-      height: 90,
-      marginBottom: spacing.xs,
-    },
-    heroBadge: {
+    content: { padding: spacing.lg, paddingBottom: spacing.xxl },
+    hero: { alignItems: 'center', gap: spacing.sm, paddingTop: spacing.md, paddingBottom: spacing.sm },
+    badge: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.xs,
-      alignSelf: 'flex-start',
-      paddingHorizontal: spacing.sm,
+      gap: 5,
+      paddingHorizontal: spacing.sm + 2,
       paddingVertical: 4,
       borderRadius: radius.pill,
+      marginTop: spacing.xs,
     },
-    heroBadgeText: { color: '#000', fontSize: font.size.xs, fontFamily: font.family.uiBold, letterSpacing: 1 },
-    heroTitle: { color: p.text, fontSize: font.size.xl, fontFamily: font.family.uiBold, textAlign: 'center' },
-    heroSub: { color: p.textMuted, fontSize: font.size.sm, lineHeight: 19, textAlign: 'center' },
-    featureCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-    iconWrap: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+    badgeText: { fontSize: font.size.xs, fontFamily: font.family.uiBold, letterSpacing: 0.3 },
+    heroTitle: { color: p.text, fontSize: font.size.xxl, fontFamily: font.family.uiBold, textAlign: 'center', letterSpacing: -0.6 },
+    heroSub: { color: p.textMuted, fontSize: font.size.md, lineHeight: 22, textAlign: 'center', maxWidth: 320 },
+
+    featureList: { paddingVertical: spacing.xs },
+    feature: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, paddingVertical: spacing.md },
+    featureIcon: { width: 22, textAlign: 'center', marginTop: 1 },
     featureBody: { flex: 1, gap: 2 },
-    featureTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     featureTitle: { color: p.text, fontSize: font.size.md, fontFamily: font.family.uiSemibold },
-    featureDesc: { color: p.textMuted, fontSize: font.size.sm, lineHeight: 18 },
+    featureDesc: { color: p.textMuted, fontSize: font.size.sm, lineHeight: 19 },
+    divider: { height: StyleSheet.hairlineWidth, backgroundColor: p.border, marginLeft: 22 + spacing.md },
+
     errorBox: {
-      flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-      backgroundColor: p.surfaceAlt, borderRadius: radius.md,
-      paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      backgroundColor: p.redSoft,
+      borderRadius: radius.md,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      marginTop: spacing.md,
     },
     errorText: { flex: 1, color: p.red, fontSize: font.size.sm, lineHeight: 18 },
-    priceCard: { alignItems: 'center', gap: spacing.xs, marginTop: spacing.sm },
-    price: { color: p.text, fontSize: font.size.xxl, fontFamily: font.family.monoBold },
-    priceUnit: { color: p.textMuted, fontSize: font.size.md, fontFamily: font.family.ui },
-    priceAlt: { color: p.textMuted, fontSize: font.size.sm },
+    priceCard: { alignItems: 'center', gap: spacing.xs },
+    price: { color: p.text, fontSize: 34, fontFamily: font.family.uiBold, letterSpacing: -1 },
+    priceUnit: { color: p.textMuted, fontSize: font.size.md, fontFamily: font.family.ui, letterSpacing: 0 },
+    priceAlt: { color: p.textMuted, fontSize: font.size.sm, fontFamily: font.family.mono },
     cta: { alignSelf: 'stretch', marginTop: spacing.sm },
-    restore: { color: p.textMuted, fontSize: font.size.sm, textDecorationLine: 'underline', marginTop: spacing.md },
+    restore: { color: p.textMuted, fontSize: font.size.sm, fontFamily: font.family.uiMedium, marginTop: spacing.md },
     unavailable: { color: p.textMuted, fontSize: font.size.sm, textAlign: 'center', lineHeight: 19 },
-    activeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
+    activeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs },
     activeText: { fontSize: font.size.md, fontFamily: font.family.uiSemibold },
     fineprint: { color: p.textFaint, fontSize: font.size.xs, lineHeight: 16, textAlign: 'center', marginTop: spacing.sm },
-    legalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, marginTop: spacing.sm },
-    legalLink: { color: p.textMuted, fontSize: font.size.xs, textDecorationLine: 'underline' },
+    legalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, marginTop: spacing.sm },
+    legalLink: { color: p.textMuted, fontSize: font.size.xs, fontFamily: font.family.uiMedium },
     legalDot: { color: p.textFaint, fontSize: font.size.xs },
-    extrasCard: { paddingVertical: spacing.xs },
-    divider: { height: StyleSheet.hairlineWidth, backgroundColor: p.border },
-    linkRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
-    linkText: { color: p.text, fontSize: font.size.md, fontFamily: font.family.uiSemibold },
-    extraBody: { flex: 1 },
-    extraSub: { color: p.textMuted, fontSize: font.size.sm, marginTop: 1 },
   });
 }

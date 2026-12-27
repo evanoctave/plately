@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, Pressable, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
 
 import { Button } from '../components/Button';
 import { Card, SectionTitle } from '../components/Card';
+import { Segmented } from '../components/Segmented';
+import { Tap } from '../components/Tap';
 import { spacing, font, radius, macroColors } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
 import { useSettings } from '../state/useSettings';
@@ -64,20 +66,15 @@ function makeStyles(p: ReturnType<typeof useTheme>) {
     inputUnit: { color: p.textMuted, fontSize: font.size.sm, width: 24 },
     heightImperial: { flexDirection: 'row', gap: spacing.sm },
     divider: { height: StyleSheet.hairlineWidth, backgroundColor: p.border, marginHorizontal: spacing.lg },
-    segmented: { flexDirection: 'row', gap: spacing.xs, backgroundColor: p.surfaceAlt, borderRadius: radius.md, padding: 3 },
-    segmentedCompact: { alignSelf: 'flex-end' },
-    segment: { flex: 1, paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radius.sm, alignItems: 'center' },
-    segmentActive: { backgroundColor: p.green },
-    segmentText: { color: p.textMuted, fontSize: font.size.sm, fontFamily: font.family.uiSemibold },
-    segmentTextActive: { color: p.black },
+    segmentedCompact: { width: 170 },
     option: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.md, paddingHorizontal: spacing.lg },
     optionBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.border },
     optionText: { color: p.textMuted, fontSize: font.size.md, flex: 1 },
     optionTextActive: { color: p.text, fontFamily: font.family.uiSemibold },
     radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: p.border, alignItems: 'center', justifyContent: 'center' },
-    radioActive: { borderColor: p.green },
-    radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: p.green },
-    previewCard: { marginTop: spacing.lg, gap: spacing.sm, borderColor: p.greenDark, borderWidth: 1 },
+    radioActive: { borderColor: p.accent },
+    radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: p.accent },
+    previewCard: { marginTop: spacing.lg, gap: spacing.sm, borderColor: p.accent, borderWidth: 1 },
     previewTitle: { color: p.textMuted, fontSize: font.size.sm, fontFamily: font.family.uiSemibold, textTransform: 'uppercase', letterSpacing: 0.6 },
     previewCalRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
     previewCal: { color: p.text, fontSize: font.size.display, fontFamily: font.family.monoBold },
@@ -87,7 +84,7 @@ function makeStyles(p: ReturnType<typeof useTheme>) {
     macroDot: { width: 10, height: 10, borderRadius: 5 },
     macroValue: { color: p.text, fontSize: font.size.lg, fontFamily: font.family.monoSemibold },
     macroLabel: { color: p.textMuted, fontSize: font.size.sm },
-    previewWater: { color: p.water, fontSize: font.size.sm, fontFamily: font.family.mono, marginTop: spacing.sm },
+    previewWater: { color: p.textMuted, fontSize: font.size.sm, fontFamily: font.family.mono, marginTop: spacing.sm },
     apply: { marginTop: spacing.lg },
     hint: { color: p.textFaint, fontSize: font.size.xs, textAlign: 'center', marginTop: spacing.sm },
   });
@@ -139,15 +136,14 @@ export function GoalCalculatorScreen({ navigation }: RootStackScreenProps<'GoalC
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.intro}>
-          Estimate daily calorie and macro targets from your body metrics. General wellness math —
+          Estimate daily calorie and macro targets from your body metrics. General wellness math,
           you can fine-tune the numbers afterward.
         </Text>
 
         <Segmented
-          styles={styles}
           options={[
-            { key: 'imperial', label: 'lb / ft' },
-            { key: 'metric', label: 'kg / cm' },
+            { value: 'imperial', label: 'lb / ft' },
+            { value: 'metric', label: 'kg / cm' },
           ]}
           value={units}
           onChange={(v) => setUnits(v as UnitSystem)}
@@ -157,11 +153,10 @@ export function GoalCalculatorScreen({ navigation }: RootStackScreenProps<'GoalC
         <Card style={styles.card}>
           <Row label="Sex" styles={styles}>
             <Segmented
-              styles={styles}
-              compact
+              style={styles.segmentedCompact}
               options={[
-                { key: 'male', label: 'Male' },
-                { key: 'female', label: 'Female' },
+                { value: 'male', label: 'Male' },
+                { value: 'female', label: 'Female' },
               ]}
               value={sex}
               onChange={(v) => setSex(v as Sex)}
@@ -231,7 +226,7 @@ export function GoalCalculatorScreen({ navigation }: RootStackScreenProps<'GoalC
               <Macro styles={styles} label="Carbs" value={preview.carbs} color={macroColors.carbs} />
               <Macro styles={styles} label="Fat" value={preview.fat} color={macroColors.fat} />
             </View>
-            <Text style={styles.previewWater}>💧 {fmtInt(preview.water)} mL water / day</Text>
+            <Text style={styles.previewWater}>{fmtInt(preview.water)} mL water / day</Text>
           </Card>
         )}
 
@@ -287,35 +282,14 @@ function SmallInput({ value, onChange, unit, styles, textFaint }: { value: strin
   );
 }
 
-interface SegOption {
-  key: string;
-  label: string;
-}
-
-function Segmented({ options, value, onChange, compact, styles }: { options: SegOption[]; value: string; onChange: (v: string) => void; compact?: boolean; styles: Styles }) {
-  return (
-    <View style={[styles.segmented, compact && styles.segmentedCompact]}>
-      {options.map((o) => (
-        <Pressable
-          key={o.key}
-          onPress={() => onChange(o.key)}
-          style={[styles.segment, value === o.key && styles.segmentActive]}
-        >
-          <Text style={[styles.segmentText, value === o.key && styles.segmentTextActive]}>{o.label}</Text>
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
 function Option({ label, selected, first, onPress, styles }: { label: string; selected: boolean; first: boolean; onPress: () => void; styles: Styles }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.option, !first && styles.optionBorder, pressed && { opacity: 0.6 }]}>
+    <Tap onPress={onPress} haptic="selection" scaleTo={0.99} dimTo={0.7} style={[styles.option, !first && styles.optionBorder]} accessibilityRole="radio" accessibilityState={{ selected }} accessibilityLabel={label}>
       <Text style={[styles.optionText, selected && styles.optionTextActive]}>{label}</Text>
       <View style={[styles.radio, selected && styles.radioActive]}>
         {selected && <View style={styles.radioDot} />}
       </View>
-    </Pressable>
+    </Tap>
   );
 }
 

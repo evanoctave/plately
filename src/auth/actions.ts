@@ -11,6 +11,8 @@ import * as WebBrowser from 'expo-web-browser';
 import { makeRedirectUri } from 'expo-auth-session';
 
 import { requireSupabase } from './client';
+import { clearAllKeys } from '../ai/keyStore';
+import { useAiProvider } from '../state/useAiProvider';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -116,15 +118,24 @@ export async function deleteAccount(): Promise<AuthResult> {
     if (error) return { error: error.message };
     if (data?.error) return { error: data.error };
     await supabase.auth.signOut();
+    await clearAiCredentials();
     return { error: null };
   } catch (err) {
     return { error: message(err, 'Could not delete your account.') };
   }
 }
 
+// A key left behind would be silently spent by whoever signs in next on this
+// device, so both sign-out and account deletion clear it.
+async function clearAiCredentials(): Promise<void> {
+  await clearAllKeys();
+  useAiProvider.getState().clear();
+}
+
 export async function signOut(): Promise<AuthResult> {
   try {
     const { error } = await requireSupabase().auth.signOut();
+    await clearAiCredentials();
     return { error: error ? error.message : null };
   } catch (err) {
     return { error: message(err, 'Could not sign you out.') };

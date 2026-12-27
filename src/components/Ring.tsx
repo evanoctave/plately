@@ -3,30 +3,25 @@
 // =============================================================================
 // Two exports:
 //
-//   Ring    — Small inline ring used as a visual marker inside macro / calorie
-//             cards. Optionally renders an Ionicons glyph in the center.
-//             Default size 56, stroke 6. Animated stroke-dashoffset fills the
-//             arc when `progress` changes.
+//   Ring    — Inline ring. Optionally renders an Ionicons glyph OR a short
+//             label (e.g. "42%") in the center. Progress beyond 1 draws a
+//             second lap in the `overColor` on top of the full first lap so
+//             "over goal" reads as a distinct state, not a stuck-full ring.
 //
 //   BigRing — Larger ring with centered value / goal / caption text (used by
-//             the DayDetail screen and any leftover "big calorie hero" call
-//             sites). Switches to amber when over-goal.
+//             the DayDetail screen).
 //
-// Both use react-native-svg + reanimated. Progress is clamped to [0, 1].
+// Both use react-native-svg + reanimated and honor Reduce Motion.
 
 import { useEffect, useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import Animated, {
-  useSharedValue,
-  useAnimatedProps,
-  withTiming,
-  Easing,
-} from 'react-native-reanimated';
+import Animated, { useSharedValue, useAnimatedProps, withTiming } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon, type IconName } from '../components/Icon';
 
 import { font } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
+import { useMotion } from '../theme/motion';
 import { clamp01 } from '../utils/nutrition';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
@@ -37,10 +32,13 @@ interface RingProps {
   strokeWidth?: number;
   color?: string;
   trackColor?: string;
-  // When set, renders an icon in the center instead of text. Use for inline
-  // macro/calorie cards where the ring is a visual marker, not the focal data.
-  icon?: keyof typeof Ionicons.glyphMap;
+  /** Color of the second lap when progress > 1. Defaults to amber. */
+  overColor?: string;
+  icon?: IconName;
   iconColor?: string;
+  /** Short centered text, e.g. "42%". Ignored when `icon` is set. */
+  label?: string;
+  labelColor?: string;
 }
 
 export function Ring({
@@ -49,40 +47,39 @@ export function Ring({
   strokeWidth = 6,
   color,
   trackColor,
+  overColor,
   icon,
   iconColor,
+  label,
+  labelColor,
 }: RingProps) {
   const p = useTheme();
+  const m = useMotion();
   const resolvedColor = color ?? p.accent;
   const resolvedTrackColor = trackColor ?? p.surfaceAlt;
+  const resolvedOver = overColor ?? p.amber;
 
   const r = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * r;
-  const targetOffset = circumference * (1 - clamp01(progress));
-  const animatedOffset = useSharedValue(circumference);
+  const firstLap = clamp01(progress);
+  const secondLap = clamp01(progress - 1);
+  const firstOffset = useSharedValue(circumference);
+  const secondOffset = useSharedValue(circumference);
 
   useEffect(() => {
-    animatedOffset.value = withTiming(targetOffset, {
-      duration: 900,
-      easing: Easing.out(Easing.cubic),
-    });
-  }, [targetOffset]);
+    firstOffset.value = withTiming(circumference * (1 - firstLap), m.timing('reveal'));
+    secondOffset.value = withTiming(circumference * (1 - secondLap), m.timing('reveal'));
+  }, [firstLap, secondLap, circumference, m, firstOffset, secondOffset]);
 
-  const animatedProps = useAnimatedProps(() => ({
-    strokeDashoffset: animatedOffset.value,
-  }));
+  const firstProps = useAnimatedProps(() => ({ strokeDashoffset: firstOffset.value }));
+  const secondProps = useAnimatedProps(() => ({ strokeDashoffset: secondOffset.value }));
+
+  const rotate = `rotate(-90 ${size / 2} ${size / 2})`;
 
   return (
     <View style={{ width: size, height: size }}>
       <Svg width={size} height={size}>
-        <Circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          stroke={resolvedTrackColor}
-          strokeWidth={strokeWidth}
-          fill="none"
-        />
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke={resolvedTrackColor} strokeWidth={strokeWidth} fill="none" />
         <AnimatedCircle
           cx={size / 2}
           cy={size / 2}
@@ -91,14 +88,41 @@ export function Ring({
           strokeWidth={strokeWidth}
           strokeLinecap="round"
           strokeDasharray={circumference}
-          animatedProps={animatedProps}
+          animatedProps={firstProps}
           fill="none"
-          transform={`rotate(-90 ${size / 2} ${size / 2})`}
+          transform={rotate}
         />
+        {progress > 1 && (
+          <AnimatedCircle
+            cx={size / 2}
+            cy={size / 2}
+            r={r}
+            stroke={resolvedOver}
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            animatedProps={secondProps}
+            fill="none"
+            transform={rotate}
+          />
+        )}
       </Svg>
-      {icon && (
+      {(icon || label) && (
         <View style={styles.center} pointerEvents="none">
-          <Ionicons name={icon} size={Math.round(size * 0.42)} color={iconColor ?? resolvedColor} />
+          {icon ? (
+            <Icon name={icon} size={Math.round(size * 0.42)} color={iconColor ?? resolvedColor} />
+          ) : (
+            <Text
+              style={{
+                color: labelColor ?? p.text,
+                fontSize: Math.max(10, Math.round(size * 0.2)),
+                fontFamily: font.family.monoSemibold,
+                letterSpacing: -0.3,
+              }}
+            >
+              {label}
+            </Text>
+          )}
         </View>
       )}
     </View>
@@ -113,9 +137,6 @@ const styles = StyleSheet.create({
   },
 });
 
-// Old large ring with center text — used by other screens that may still
-// render the big calorie ring (history detail, etc.). The new Ring above is
-// the inline mini variant.
 interface BigRingProps {
   progress: number;
   value: number;
@@ -126,16 +147,9 @@ interface BigRingProps {
   color?: string;
 }
 
-export function BigRing({
-  progress,
-  value,
-  goal,
-  label,
-  unit = '',
-  size = 172,
-  color,
-}: BigRingProps) {
+export function BigRing({ progress, value, goal, label, unit = '', size = 172, color }: BigRingProps) {
   const p = useTheme();
+  const m = useMotion();
   const bigStyles = useMemo(() => makeBigStyles(p), [p]);
   const resolvedColor = color ?? p.accent;
 
@@ -148,15 +162,10 @@ export function BigRing({
   const animatedOffset = useSharedValue(circumference);
 
   useEffect(() => {
-    animatedOffset.value = withTiming(targetOffset, {
-      duration: 900,
-      easing: Easing.out(Easing.cubic),
-    });
-  }, [targetOffset]);
+    animatedOffset.value = withTiming(targetOffset, m.timing('reveal'));
+  }, [targetOffset, m, animatedOffset]);
 
-  const animatedProps = useAnimatedProps(() => ({
-    strokeDashoffset: animatedOffset.value,
-  }));
+  const animatedProps = useAnimatedProps(() => ({ strokeDashoffset: animatedOffset.value }));
 
   return (
     <View style={{ width: size, height: size }}>

@@ -127,7 +127,7 @@ export function AddCustomFoodScreen({ navigation }: RootStackScreenProps<'AddCus
     >
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.intro}>
-          Add a food once and reuse it forever. Stored on your device — free, no account.
+          Add a food once and reuse it forever. Stored on your device.
         </Text>
 
         <SectionTitle>Basics</SectionTitle>

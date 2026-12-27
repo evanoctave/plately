@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, Linking } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '../components/Icon';
 
 import { spacing, font, radius } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
@@ -24,7 +24,11 @@ export function PrivacyPolicyScreen(_props: RootStackScreenProps<'PrivacyPolicy'
 
       <Section title="The short version" styles={styles}>
         <Bullet styles={styles}>We do not collect, transmit, or sell any personal data.</Bullet>
-        <Bullet styles={styles}>Your photos never leave your device. Food recognition runs entirely on-device.</Bullet>
+        <Bullet styles={styles}>
+          Your photos stay on your device unless you turn on AI analysis. Recognition runs
+          on-device by default; if you add your own AI provider key, the photo goes to that
+          provider and nowhere else.
+        </Bullet>
         <Bullet styles={styles}>Your food diary is stored only on your device. No account, no cloud sync.</Bullet>
         <Bullet styles={styles}>
           The app makes network requests in only two cases, and neither sends personal data: a
@@ -37,7 +41,14 @@ export function PrivacyPolicyScreen(_props: RootStackScreenProps<'PrivacyPolicy'
         <Body styles={styles}>
           EvoEat requests camera access so you can photograph meals, and optionally photo-library
           access so you can analyze an existing photo. Images are processed on your device and stored
-          locally only if you save the diary entry. They are never uploaded.
+          locally only if you save the diary entry. We never upload them to our servers.
+        </Body>
+        <Body styles={styles}>
+          If you add your own AI provider API key in Settings, the photo you analyze is sent
+          from this device to the provider you chose, using your key and your account, and is
+          handled under that provider&apos;s terms. We never receive the photo or the key. Your
+          key is stored in the iOS Keychain, never shown again after you save it, and deleted
+          when you remove it or sign out.
         </Body>
       </Section>
 
@@ -78,7 +89,7 @@ export function PrivacyPolicyScreen(_props: RootStackScreenProps<'PrivacyPolicy'
           style={styles.contactRow}
           onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)}
         >
-          <Ionicons name="mail-outline" size={18} color={p.green} />
+          <Icon name="envelope" size={18} color={p.accent} />
           <Text style={styles.contactText}>{SUPPORT_EMAIL}</Text>
         </Pressable>
       </Section>
@@ -117,7 +128,7 @@ function makeStyles(p: ReturnType<typeof useTheme>) {
     heading: { color: p.text, fontSize: font.size.lg, fontFamily: font.family.uiBold },
     body: { color: p.textMuted, fontSize: font.size.md, lineHeight: 21 },
     bulletRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
-    dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: p.green, marginTop: 7 },
+    dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: p.accent, marginTop: 7 },
     bulletText: { flex: 1, color: p.textMuted, fontSize: font.size.md, lineHeight: 21 },
     contactRow: {
       flexDirection: 'row',
@@ -127,6 +138,6 @@ function makeStyles(p: ReturnType<typeof useTheme>) {
       borderRadius: radius.md,
       padding: spacing.md,
     },
-    contactText: { color: p.green, fontSize: font.size.md, fontFamily: font.family.uiMedium },
+    contactText: { color: p.accent, fontSize: font.size.md, fontFamily: font.family.uiMedium },
   });
 }

@@ -47,7 +47,7 @@ export function buildCoachTips({ totals, goals, itemCount }: CoachInput): CoachT
       {
         id: 'empty',
         tone: 'info',
-        icon: 'restaurant-outline',
+        icon: 'fork-knife',
         title: 'Nothing logged yet',
         detail: 'Log a meal and your Coach will spot gaps and wins in your day.',
       },
@@ -63,7 +63,7 @@ export function buildCoachTips({ totals, goals, itemCount }: CoachInput): CoachT
     tips.push({
       id: 'protein-low',
       tone: 'warn',
-      icon: 'barbell-outline',
+      icon: 'barbell',
       title: `${Math.max(0, proteinGap)} g protein to go`,
       detail: 'You are well under your protein target. A lean meat, Greek yogurt or a shake closes the gap.',
     });
@@ -76,7 +76,7 @@ export function buildCoachTips({ totals, goals, itemCount }: CoachInput): CoachT
     tips.push({
       id: 'cal-over',
       tone: 'warn',
-      icon: 'flame-outline',
+      icon: 'flame',
       title: `${over} kcal over goal`,
       detail: 'You have passed your calorie target for today. Lighter choices from here will keep you on track.',
     });
@@ -87,7 +87,7 @@ export function buildCoachTips({ totals, goals, itemCount }: CoachInput): CoachT
     tips.push({
       id: 'sugar-high',
       tone: 'warn',
-      icon: 'ice-cream-outline',
+      icon: 'ice-cream',
       title: `${Math.round(totals.sugar)} g sugar today`,
       detail: 'Sugar is running high. Swapping a sweet snack for fruit or nuts helps balance it out.',
     });
@@ -98,7 +98,7 @@ export function buildCoachTips({ totals, goals, itemCount }: CoachInput): CoachT
     tips.push({
       id: 'sodium-high',
       tone: 'warn',
-      icon: 'water-outline',
+      icon: 'water',
       title: `${Math.round(totals.sodium)} mg sodium`,
       detail: 'Sodium is above the daily reference. Go easy on processed and salty foods for the rest of the day.',
     });
@@ -108,7 +108,7 @@ export function buildCoachTips({ totals, goals, itemCount }: CoachInput): CoachT
   const waterPct = pct(totals.water, goals.water);
   if (goals.water > 0 && waterPct < 0.6) {
     tips.push({
-      id: 'water-low',
+      id: 'water-half',
       tone: 'info',
       icon: 'water',
       title: 'Hydration is behind',
@@ -121,7 +121,7 @@ export function buildCoachTips({ totals, goals, itemCount }: CoachInput): CoachT
     tips.push({
       id: 'fiber-low',
       tone: 'info',
-      icon: 'leaf-outline',
+      icon: 'leaf',
       title: 'Low on fiber',
       detail: 'Add vegetables, beans, oats or fruit to reach a fuller, more satisfying day.',
     });
@@ -133,7 +133,7 @@ export function buildCoachTips({ totals, goals, itemCount }: CoachInput): CoachT
     tips.push({
       id: 'cal-under',
       tone: 'info',
-      icon: 'add-circle-outline',
+      icon: 'plus-circle',
       title: `${under} kcal of room left`,
       detail: 'You are eating well under your goal. Make sure you are fuelling enough for the day.',
     });
@@ -144,7 +144,7 @@ export function buildCoachTips({ totals, goals, itemCount }: CoachInput): CoachT
     tips.push({
       id: 'on-track',
       tone: 'good',
-      icon: 'checkmark-circle',
+      icon: 'check-circle',
       title: 'Dialed in',
       detail: 'Protein is on point and calories are right in your target zone. Great day.',
     });
@@ -152,9 +152,9 @@ export function buildCoachTips({ totals, goals, itemCount }: CoachInput): CoachT
     tips.push({
       id: 'protein-hit',
       tone: 'good',
-      icon: 'checkmark-circle',
+      icon: 'check-circle',
       title: 'Protein goal hit',
-      detail: 'You have met your protein target — the foundation of a strong day.',
+      detail: 'You have met your protein target, the foundation of a strong day.',
     });
   }
 

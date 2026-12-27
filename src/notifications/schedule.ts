@@ -29,9 +29,9 @@ export interface ScheduledReminder {
 }
 
 const MEAL_REMINDERS: ScheduledReminder[] = [
-  { key: 'meal-breakfast', title: 'Breakfast logged?', body: 'Start the day on track — add your breakfast.', hour: 9, minute: 0 },
+  { key: 'meal-breakfast', title: 'Breakfast logged?', body: 'Start the day on track. Add your breakfast.', hour: 9, minute: 0 },
   { key: 'meal-lunch', title: 'Lunch time', body: 'Snap or search your lunch to keep the streak going.', hour: 13, minute: 0 },
-  { key: 'meal-dinner', title: 'Dinner check-in', body: 'Round out your day — log dinner.', hour: 19, minute: 30 },
+  { key: 'meal-dinner', title: 'Dinner check-in', body: 'Round out your day. Log dinner.', hour: 19, minute: 30 },
 ];
 
 const WATER_REMINDER: ScheduledReminder = {

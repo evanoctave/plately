@@ -1,33 +1,30 @@
 // =============================================================================
 // QuickAdd — Horizontal strip of one-tap log chips
 // =============================================================================
-// Renders the list of suggested foods from `useQuickAdd` as a horizontal
-// scroll of small cards. Each chip:
-//   - Tap → onQuickLog (log instantly at the suggested grams; fires haptic)
-//   - Long-press → onOpen (jump to ConfirmFood for fine-tuning grams)
-// Favorites show a star icon; recents show a clock.
+// Renders the suggested foods from `useQuickAdd` as a horizontal scroll of
+// compact tiles. Tap logs instantly at the suggested grams (with a haptic);
+// long-press opens ConfirmFood to fine-tune. Favorites carry a small star.
 
 import { useMemo } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { Icon } from '../components/Icon';
 
-import { spacing, font, radius } from '../theme';
+import { Tap } from './Tap';
+import { spacing, font, radius, shadow } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
+import { useSettings } from '../state/useSettings';
 import { fmtInt } from '../utils/format';
 import type { QuickAddItem } from '../state/useQuickAdd';
 
 interface QuickAddProps {
   items: QuickAddItem[];
-  /** One-tap log at the suggested grams. */
   onQuickLog: (item: QuickAddItem) => void;
-  /** Long-press to open the confirm screen for fine adjustment. */
   onOpen: (item: QuickAddItem) => void;
 }
 
-/** Horizontal strip of favorite/recent foods for one-tap logging. */
 export function QuickAdd({ items, onQuickLog, onOpen }: QuickAddProps) {
   const p = useTheme();
+  const accent = useSettings((s) => s.accent);
   const styles = useMemo(() => makeStyles(p), [p]);
 
   if (items.length === 0) return null;
@@ -37,36 +34,39 @@ export function QuickAdd({ items, onQuickLog, onOpen }: QuickAddProps) {
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.row}
+      style={styles.scroll}
     >
       {items.map((item) => {
         const kcal = Math.round((item.food.per100g.calories * item.grams) / 100);
         return (
-          <Pressable
+          <Tap
             key={item.food.id}
-            onPress={() => {
-              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              onQuickLog(item);
-            }}
+            onPress={() => onQuickLog(item)}
             onLongPress={() => onOpen(item)}
+            haptic="light"
+            scaleTo={0.95}
             accessibilityRole="button"
             accessibilityLabel={`Quick add ${item.food.name}, ${kcal} calories`}
-            style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
+            accessibilityHint="Long press to adjust the portion"
+            style={styles.chip}
           >
             <View style={styles.chipHeader}>
-              <Ionicons
-                name={item.favorite ? 'star' : 'time-outline'}
-                size={12}
-                color={item.favorite ? p.amber : p.textFaint}
-              />
-              <Ionicons name="add-circle" size={16} color={p.green} />
+              {item.favorite ? (
+                <Icon name="star" size={12} weight="fill" color={p.amber} />
+              ) : (
+                <Icon name="clock" size={12} color={p.textFaint} />
+              )}
+              <View style={[styles.plus, { backgroundColor: accent }]}>
+                <Icon name="plus" size={14} weight="bold" color={p.onAccent} />
+              </View>
             </View>
-            <Text style={styles.chipName} numberOfLines={1}>
+            <Text style={styles.chipName} numberOfLines={2}>
               {item.food.name}
             </Text>
             <Text style={styles.chipMeta}>
               {fmtInt(kcal)} kcal · {fmtInt(item.grams)} g
             </Text>
-          </Pressable>
+          </Tap>
         );
       })}
     </ScrollView>
@@ -75,19 +75,22 @@ export function QuickAdd({ items, onQuickLog, onOpen }: QuickAddProps) {
 
 function makeStyles(p: ReturnType<typeof useTheme>) {
   return StyleSheet.create({
-    row: { gap: spacing.sm, paddingVertical: spacing.xs },
+    scroll: { marginHorizontal: -spacing.lg },
+    row: { gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs },
     chip: {
-      width: 130,
+      width: 136,
+      minHeight: 96,
       backgroundColor: p.surface,
-      borderRadius: radius.md,
+      borderRadius: radius.lg,
       padding: spacing.md,
-      gap: 2,
+      justifyContent: 'space-between',
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: p.border,
+      ...shadow.card,
     },
-    pressed: { opacity: 0.7 },
     chipHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    chipName: { color: p.text, fontSize: font.size.md, fontFamily: font.family.uiSemibold, marginTop: 2 },
-    chipMeta: { color: p.textMuted, fontSize: font.size.xs },
+    plus: { width: 22, height: 22, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+    chipName: { color: p.text, fontSize: font.size.sm, fontFamily: font.family.uiSemibold, marginTop: spacing.sm, lineHeight: 17 },
+    chipMeta: { color: p.textMuted, fontSize: font.size.xs, fontFamily: font.family.mono, marginTop: 2 },
   });
 }
