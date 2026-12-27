@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTheme } from '../theme/ThemeContext';
-import { View, Text, StyleSheet, ScrollView, Pressable, Alert } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, Text, StyleSheet, ScrollView, Alert } from 'react-native';
+import { Icon } from '../components/Icon';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import Svg, { Circle } from 'react-native-svg';
@@ -10,7 +10,8 @@ import { format } from 'date-fns';
 import { Card, SectionTitle } from '../components/Card';
 import { Button } from '../components/Button';
 import { PlusLock } from '../components/PlusLock';
-import { spacing, font, radius } from '../theme';
+import { spacing, font, radius, alpha } from '../theme';
+import { Tap } from '../components/Tap';
 import { useSettings } from '../state/useSettings';
 import { usePlus } from '../state/usePlus';
 import { useFastingData } from '../state/useFasting';
@@ -35,7 +36,7 @@ export function FastingScreen({ navigation }: RootStackScreenProps<'Fasting'>) {
       <PlusLock
         icon="timer"
         title="Fasting timer"
-        description="Track your intermittent fasting windows with a live countdown, protocols and streaks — all on your device."
+        description="Track your intermittent fasting windows with a live countdown, protocols and streaks, all on your device."
         highlights={[
           '16:8, 18:6, 20:4, OMAD or a custom window',
           'Live countdown while you fast',
@@ -77,7 +78,7 @@ function FastingTimer() {
     Alert.alert(
       reached ? 'End your fast?' : 'End fast early?',
       reached
-        ? 'Nice work — you hit your target window.'
+        ? 'Nice work. You hit your target window.'
         : "You haven't reached your target window yet. End anyway?",
       [
         { text: 'Keep fasting', style: 'cancel' },
@@ -105,7 +106,7 @@ function FastingTimer() {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {streak > 0 && (
           <View style={[styles.streakPill, { borderColor: accent }]}>
-            <Ionicons name="flame" size={15} color={accent} />
+            <Icon name="flame" size={15} color={accent} />
             <Text style={[styles.streakText, { color: accent }]}>
               {streak}-day fasting streak
             </Text>
@@ -122,14 +123,19 @@ function FastingTimer() {
               {FAST_PROTOCOLS.map((p) => {
                 const on = p.key === selected.key;
                 return (
-                  <Pressable
+                  <Tap
                     key={p.key}
                     onPress={() => setSelected(p)}
-                    style={[styles.protocol, on && { borderColor: accent, backgroundColor: accent + '1A' }]}
+                    haptic="selection"
+                    wrapperStyle={styles.protocolWrap}
+                    style={[styles.protocol, on && { borderColor: accent, backgroundColor: alpha(accent, 0.1) }]}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: on }}
+                    accessibilityLabel={`${p.label}, ${p.blurb}`}
                   >
                     <Text style={[styles.protocolLabel, on && { color: accent }]}>{p.label}</Text>
                     <Text style={styles.protocolBlurb}>{p.blurb}</Text>
-                  </Pressable>
+                  </Tap>
                 );
               })}
             </View>
@@ -147,10 +153,10 @@ function FastingTimer() {
                 return (
                   <View key={s.id}>
                     {i > 0 && <View style={styles.divider} />}
-                    <Pressable style={styles.historyRow} onLongPress={() => confirmDelete(s)}>
-                      <View style={[styles.historyIcon, { backgroundColor: reached ? accent + '22' : p.surfaceAlt }]}>
-                        <Ionicons
-                          name={reached ? 'checkmark' : 'time-outline'}
+                    <Tap style={styles.historyRow} onLongPress={() => confirmDelete(s)} scaleTo={0.99} dimTo={0.7} accessibilityRole="button" accessibilityHint="Long press to delete">
+                      <View style={[styles.historyIcon, { backgroundColor: reached ? alpha(accent, 0.14) : p.surfaceAlt }]}>
+                        <Icon
+                          name={reached ? 'check' : 'clock'}
                           size={18}
                           color={reached ? accent : p.textMuted}
                         />
@@ -161,7 +167,7 @@ function FastingTimer() {
                           {format(new Date(s.startedAt), 'EEE, MMM d · h:mm a')} · {s.targetHours}h goal
                         </Text>
                       </View>
-                    </Pressable>
+                    </Tap>
                   </View>
                 );
               })}
@@ -280,9 +286,8 @@ function makeStyles(p: ReturnType<typeof useTheme>) {
     active: { alignItems: 'center', gap: spacing.lg, alignSelf: 'stretch', marginTop: spacing.sm },
     activeMeta: { color: p.textMuted, fontSize: font.size.sm, textAlign: 'center' },
     protocolGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignSelf: 'stretch' },
+    protocolWrap: { width: '47%', flexGrow: 1 },
     protocol: {
-      width: '47%',
-      flexGrow: 1,
       backgroundColor: p.surface,
       borderRadius: radius.lg,
       borderWidth: 1,

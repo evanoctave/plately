@@ -1,12 +1,13 @@
 import { useCallback, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, Text, StyleSheet, ScrollView, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { format, subDays } from 'date-fns';
 
 import { Card, SectionTitle } from '../components/Card';
 import { Button } from '../components/Button';
+import { Segmented } from '../components/Segmented';
+import { EmptyState } from '../components/EmptyState';
 import { LineChart, type LinePoint } from '../components/LineChart';
 import { spacing, font, radius } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
@@ -34,13 +35,11 @@ function makeStyles(p: ReturnType<typeof useTheme>) {
       borderColor: p.border,
     },
     saveBtn: { paddingHorizontal: spacing.lg },
-    rangeRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
-    rangeBtn: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, backgroundColor: p.surfaceAlt },
-    rangeText: { color: p.textMuted, fontSize: font.size.sm, fontFamily: font.family.uiSemibold },
-    rangeTextActive: { color: p.black },
+    rangeRow: { flexDirection: 'row', marginTop: spacing.sm },
+    rangeControl: { width: 180 },
     statRow: { flexDirection: 'row', gap: spacing.sm },
     stat: { flex: 1, alignItems: 'center', gap: 2 },
-    statValue: { fontSize: font.size.xl, fontFamily: font.family.monoBold },
+    statValue: { fontSize: font.size.xl, fontFamily: font.family.monoBold, letterSpacing: -0.5 },
     statLabel: { color: p.textMuted, fontSize: font.size.xs },
     empty: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xxl },
     emptyText: { color: p.textMuted, fontSize: font.size.md, textAlign: 'center' },
@@ -105,37 +104,27 @@ export function WeightScreen() {
         </View>
 
         <View style={styles.rangeRow}>
-          {RANGES.map((r) => (
-            <Pressable
-              key={r}
-              onPress={() => setRange(r)}
-              style={[styles.rangeBtn, range === r && {
-                backgroundColor: accent }]}
-            >
-              <Text style={[styles.rangeText, range === r &&
-                styles.rangeTextActive]}>{r}d</Text>
-            </Pressable>
-          ))}
+          <Segmented
+            size="sm"
+            style={styles.rangeControl}
+            options={RANGES.map((r) => ({ value: String(r), label: `${r} days` }))}
+            value={String(range)}
+            onChange={(v) => setRange(Number(v) as (typeof RANGES)[number])}
+          />
         </View>
 
         {points.length === 0 ? (
-          <Card style={styles.empty}>
-            <Ionicons name="scale-outline" size={32}
-              color={p.textFaint} />
-            <Text style={styles.emptyText}>Log your weight to see the
-              trend.</Text>
-          </Card>
+          <EmptyState icon="scale" title="No weigh-ins yet" hint="Log today's weight above. Weekly check-ins are enough to see a trend." compact />
         ) : (
           <>
             <View style={styles.statRow}>
-              <Stat value={`${current} ${unit}`} label="Current"
-                accent={accent} styles={styles} />
+              <Stat value={`${current} ${unit}`} label="Current" styles={styles} p={p} />
               <Stat
                 value={`${delta != null && delta >= 0 ? '+' :
                   ''}${delta} ${unit}`}
                 label={`${range}-day change`}
-                accent={accent}
                 styles={styles}
+                p={p}
               />
             </View>
             <Card>
@@ -148,10 +137,10 @@ export function WeightScreen() {
   );
 }
 
-function Stat({ value, label, accent, styles }: { value: string; label: string; accent: string; styles: ReturnType<typeof makeStyles> }) {
+function Stat({ value, label, styles, p }: { value: string; label: string; styles: ReturnType<typeof makeStyles>; p: ReturnType<typeof useTheme> }) {
   return (
     <Card style={styles.stat}>
-      <Text style={[styles.statValue, { color: accent }]}>{value}</Text>
+      <Text style={[styles.statValue, { color: p.text }]}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
     </Card>
   );

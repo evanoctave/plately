@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
 import { useTheme } from '../theme/ThemeContext';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '../components/Icon';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { spacing, font, radius } from '../theme';
+import { spacing, font, radius, alpha } from '../theme';
 import { usePlus } from '../state/usePlus';
 import { useSettings } from '../state/useSettings';
 import { useDayLog } from '../state/useDiary';
@@ -18,9 +18,9 @@ export function CoachScreen({ navigation }: RootStackScreenProps<'Coach'>) {
   if (!active) {
     return (
       <PlusLock
-        icon="bulb"
+        icon="lightbulb"
         title="Smart Coach"
-        description="Daily, on-device guidance that reads your log and points out gaps and wins — no cloud, no account."
+        description="Daily, on-device guidance that reads your log and points out gaps and wins. No cloud, no account."
         highlights={[
           'Protein, hydration, sugar and balance tips',
           'Updates as you log through the day',
@@ -52,7 +52,7 @@ function Coach() {
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-          <Ionicons name="bulb" size={20} color={p.accent} />
+          <Icon name="lightbulb" size={20} color={p.accent} />
           <View style={styles.headerText}>
             <Text style={styles.title}>Your Coach</Text>
             <Text style={styles.sub}>{prettyDay(today)} · {tips.length} {tips.length === 1 ? 'note' : 'notes'}</Text>
@@ -63,8 +63,8 @@ function Coach() {
           const color = TONE_COLOR[tip.tone];
           return (
             <View key={tip.id} style={styles.tip}>
-              <View style={[styles.tipIcon, { backgroundColor: color + '22' }]}>
-                <Ionicons name={tip.icon as never} size={20} color={color} />
+              <View style={[styles.tipIcon, { backgroundColor: alpha(color, 0.14) }]}>
+                <Icon name={tip.icon} size={22} weight="duotone" color={color} />
               </View>
               <View style={styles.tipBody}>
                 <Text style={styles.tipTitle}>{tip.title}</Text>

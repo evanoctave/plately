@@ -11,7 +11,7 @@
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#0B0B0E"
+      "backgroundColor": "#F8F7F2"
     },
     "assetBundlePatterns": [
       "assets/**/*",
@@ -29,6 +29,15 @@
         "NSPhotoLibraryUsageDescription": "EvoEat lets you pick a meal photo from your library to estimate its nutrition.",
         "NSPhotoLibraryAddUsageDescription": "EvoEat can save a meal photo you capture to your photo library.",
         "ITSAppUsesNonExemptEncryption": false
+      },
+      "splash": {
+        "image": "./assets/splash.png",
+        "resizeMode": "contain",
+        "backgroundColor": "#F8F7F2",
+        "dark": {
+          "image": "./assets/splash-dark.png",
+          "backgroundColor": "#0F0F0D"
+        }
       }
     },
     "android": {
@@ -36,7 +45,7 @@
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0B0B0E"
+        "backgroundColor": "#16A34A"
       },
       "permissions": [
         "android.permission.CAMERA"

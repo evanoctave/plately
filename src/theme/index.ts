@@ -56,6 +56,15 @@ export const palette = {
   textMuted: '#6B6B62',
   textFaint: '#A7A69E',
 
+  // Soft tints for inline status surfaces (error boxes, warning banners).
+  redSoft: '#FCE9E7',
+  amberSoft: '#FDF1DA',
+
+  // Text drawn on top of the accent (buttons, active segments).
+  onAccent: '#FFFFFF',
+  // Scrim behind sheets / over camera previews.
+  scrim: 'rgba(11, 10, 7, 0.55)',
+
   white: '#FFFFFF',
   black: '#000000',
 } as const;
@@ -157,10 +166,61 @@ export const darkPalette = {
 
   text: '#F2F1EC',
   textMuted: '#9B9B92',
-  textFaint: '#5A5A54',
+  textFaint: '#5F5F58',
+
+  redSoft: '#3A1816',
+  amberSoft: '#3A2B12',
+
+  onAccent: '#FFFFFF',
+  scrim: 'rgba(0, 0, 0, 0.6)',
 
   white: '#FFFFFF',
   black: '#000000',
 } as const;
 
 export type Palette = typeof palette;
+
+/**
+ * Mix an opacity into a hex color. Replaces the `accent + '22'` string hack,
+ * which silently breaks on 8-digit hex and on rgb() strings.
+ *
+ *   alpha('#16A34A', 0.12) -> 'rgba(22, 163, 74, 0.12)'
+ */
+export function alpha(hex: string, opacity: number): string {
+  const clean = hex.replace('#', '');
+  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean.slice(0, 6);
+  const n = parseInt(full, 16);
+  if (!Number.isFinite(n)) return hex;
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, opacity))})`;
+}
+
+/**
+ * Motion tokens. Durations in ms. Every animation in the app should pick one
+ * of these so the whole product moves at the same tempo.
+ *
+ *   fast    — press feedback, toggles, chip selection
+ *   base    — most state changes (switches, selection, fades)
+ *   slow    — reveals, progress fills on first paint
+ *   reveal  — rings and bars animating to a fresh value
+ *
+ * Easing curves live in `theme/motion.ts` (they depend on reanimated).
+ */
+export const motion = {
+  duration: {
+    fast: 140,
+    base: 220,
+    slow: 380,
+    reveal: 760,
+  },
+  spring: {
+    /** Button / row press. Snappy, no overshoot. */
+    press: { mass: 0.4, damping: 16, stiffness: 300 },
+    /** Toggles, sliding pills. A touch of life, settles fast. */
+    snappy: { mass: 0.5, damping: 18, stiffness: 240 },
+    /** Toasts and sheets entering. */
+    gentle: { mass: 0.8, damping: 20, stiffness: 180 },
+  },
+} as const;

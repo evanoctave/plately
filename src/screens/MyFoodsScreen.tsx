@@ -1,9 +1,11 @@
 import { useCallback, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, Pressable, Alert } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, Text, StyleSheet, FlatList, Alert } from 'react-native';
+import { Icon } from '../components/Icon';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { Button } from '../components/Button';
+import { Tap } from '../components/Tap';
+import { EmptyState } from '../components/EmptyState';
 import { spacing, font, radius } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
 import { getCustomFoods, deleteCustomFood } from '../db/customFoods';
@@ -19,7 +21,7 @@ function makeStyles(p: ReturnType<typeof useTheme>) {
     row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
     rowBody: { flex: 1, gap: 2 },
     name: { color: p.text, fontSize: font.size.md, fontFamily: font.family.uiSemibold },
-    meta: { color: p.textMuted, fontSize: font.size.sm },
+    meta: { color: p.textMuted, fontSize: font.size.sm, fontFamily: font.family.mono },
     delBtn: {
       width: 44,
       height: 44,
@@ -31,9 +33,6 @@ function makeStyles(p: ReturnType<typeof useTheme>) {
       borderColor: p.border,
     },
     divider: { height: StyleSheet.hairlineWidth, backgroundColor: p.border },
-    empty: { alignItems: 'center', gap: spacing.sm, paddingTop: spacing.xxl * 2, paddingHorizontal: spacing.xl },
-    emptyText: { color: p.textMuted, fontSize: font.size.lg, fontFamily: font.family.uiSemibold },
-    emptySub: { color: p.textFaint, fontSize: font.size.sm, textAlign: 'center' },
     footer: { padding: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.border },
   });
 }
@@ -76,13 +75,15 @@ export function MyFoodsScreen({ navigation }: RootStackScreenProps<'MyFoods'>) {
           {fmtInt(item.per100g.calories)} kcal / 100 g · serving {fmtInt(item.servingGrams)} g
         </Text>
       </View>
-      <Pressable
+      <Tap
         onPress={() => confirmDelete(item)}
+        accessibilityRole="button"
         accessibilityLabel={`Delete ${item.name}`}
-        style={({ pressed }) => [styles.delBtn, pressed && { opacity: 0.6 }]}
+        style={styles.delBtn}
+        scaleTo={0.9}
       >
-        <Ionicons name="trash-outline" size={20} color={p.red} />
-      </Pressable>
+        <Icon name="trash" size={19} color={p.red} />
+      </Tap>
     </View>
   );
 
@@ -95,13 +96,11 @@ export function MyFoodsScreen({ navigation }: RootStackScreenProps<'MyFoods'>) {
         ItemSeparatorComponent={() => <View style={styles.divider} />}
         contentContainerStyle={styles.list}
         ListEmptyComponent={
-          <View style={styles.empty}>
-            <Ionicons name="restaurant-outline" size={36} color={p.textFaint} />
-            <Text style={styles.emptyText}>No custom foods yet.</Text>
-            <Text style={styles.emptySub}>
-              Create your own foods once and reuse them anytime — free.
-            </Text>
-          </View>
+          <EmptyState
+            icon="fork-knife"
+            title="No custom foods yet"
+            hint="Create a food once and it shows up in search and quick add."
+          />
         }
       />
       <View style={styles.footer}>

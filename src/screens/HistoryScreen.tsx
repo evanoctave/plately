@@ -1,13 +1,21 @@
+// =============================================================================
+// HistoryScreen — Every logged day
+// =============================================================================
+// One row per day with the calorie total, a thin progress bar against the
+// goal, and the entry count. Tap opens DayDetail.
+
 import { useCallback, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, Pressable, RefreshControl } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, Text, StyleSheet, FlatList, RefreshControl } from 'react-native';
+import { Icon } from '../components/Icon';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 
-import { spacing, font } from '../theme';
+import { Tap } from '../components/Tap';
+import { EmptyState } from '../components/EmptyState';
+import { spacing, font, radius } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
 import { getEntriesForDay, getLoggedDays } from '../db/database';
-import { sumNutrition } from '../utils/nutrition';
+import { sumNutrition, clamp01 } from '../utils/nutrition';
 import { prettyDay } from '../utils/date';
 import { fmtInt } from '../utils/format';
 import { useSettings } from '../state/useSettings';
@@ -24,19 +32,26 @@ interface DaySummary {
 function makeStyles(p: ReturnType<typeof useTheme>) {
   return StyleSheet.create({
     safe: { flex: 1, backgroundColor: p.bg },
-    title: { color: p.text, fontSize: font.size.xxl, fontFamily: font.family.uiBold, padding: spacing.lg },
-    list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl },
+    title: {
+      color: p.text,
+      fontSize: font.size.xxl,
+      fontFamily: font.family.uiBold,
+      letterSpacing: -0.8,
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.sm,
+      paddingBottom: spacing.md,
+    },
+    list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl * 2 },
     row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
-    pressed: { opacity: 0.6 },
-    rowBody: { flex: 1, gap: 2 },
-    day: { color: p.text, fontSize: font.size.lg, fontFamily: font.family.uiSemibold },
-    meta: { color: p.textMuted, fontSize: font.size.sm },
-    rowRight: { alignItems: 'flex-end', gap: 2 },
+    rowBody: { flex: 1, gap: 6 },
+    topLine: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+    day: { color: p.text, fontSize: font.size.md, fontFamily: font.family.uiSemibold },
     cal: { color: p.text, fontSize: font.size.md, fontFamily: font.family.monoSemibold },
-    pct: { color: p.textFaint, fontSize: font.size.xs },
+    calUnit: { color: p.textFaint, fontSize: font.size.xs, fontFamily: font.family.uiMedium },
+    track: { height: 4, borderRadius: radius.pill, backgroundColor: p.surfaceAlt, overflow: 'hidden' },
+    fill: { height: '100%', borderRadius: radius.pill },
+    meta: { color: p.textMuted, fontSize: font.size.xs, fontFamily: font.family.mono },
     divider: { height: StyleSheet.hairlineWidth, backgroundColor: p.border },
-    empty: { alignItems: 'center', gap: spacing.md, paddingTop: spacing.xxl * 2 },
-    emptyText: { color: p.textMuted, fontSize: font.size.md, textAlign: 'center', paddingHorizontal: spacing.xl },
   });
 }
 
@@ -45,12 +60,11 @@ export function HistoryScreen({ navigation }: TabScreenProps<'History'>) {
   const styles = useMemo(() => makeStyles(p), [p]);
 
   const goals = useSettings((s) => s.goals);
+  const accent = useSettings((s) => s.accent);
   const revision = useDiaryRevision((s) => s.revision);
   const [days, setDays] = useState<DaySummary[]>([]);
   const [loading, setLoading] = useState(false);
 
-  // `revision` is included so the list refetches whenever the diary changes
-  // (e.g. an entry added on another screen) while History is focused.
   const load = useCallback(async () => {
     void revision;
     setLoading(true);
@@ -76,24 +90,33 @@ export function HistoryScreen({ navigation }: TabScreenProps<'History'>) {
   );
 
   const renderItem = ({ item }: { item: DaySummary }) => {
-    const pct = goals.calories > 0 ? Math.round((item.calories / goals.calories) * 100) : 0;
+    const ratio = goals.calories > 0 ? item.calories / goals.calories : 0;
+    const over = ratio > 1;
     return (
-      <Pressable
+      <Tap
         onPress={() => navigation.navigate('DayDetail', { day: item.day })}
-        style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+        style={styles.row}
+        scaleTo={0.99}
+        dimTo={0.7}
+        accessibilityRole="button"
+        accessibilityLabel={`${prettyDay(item.day)}, ${fmtInt(item.calories)} calories, ${item.count} entries`}
       >
         <View style={styles.rowBody}>
-          <Text style={styles.day}>{prettyDay(item.day)}</Text>
+          <View style={styles.topLine}>
+            <Text style={styles.day}>{prettyDay(item.day)}</Text>
+            <Text style={styles.cal}>
+              {fmtInt(item.calories)} <Text style={styles.calUnit}>kcal</Text>
+            </Text>
+          </View>
+          <View style={styles.track}>
+            <View style={[styles.fill, { width: `${clamp01(ratio) * 100}%`, backgroundColor: over ? p.amber : accent }]} />
+          </View>
           <Text style={styles.meta}>
-            {item.count} {item.count === 1 ? 'item' : 'items'} · 💧 {fmtInt(item.water)} mL
+            {Math.round(ratio * 100)}% of goal · {item.count} {item.count === 1 ? 'entry' : 'entries'} · {fmtInt(item.water)} mL water
           </Text>
         </View>
-        <View style={styles.rowRight}>
-          <Text style={styles.cal}>{fmtInt(item.calories)} kcal</Text>
-          <Text style={styles.pct}>{pct}% of goal</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={p.textFaint} />
-      </Pressable>
+        <Icon name="chevron-right" size={17} color={p.textFaint} />
+      </Tap>
     );
   };
 
@@ -106,12 +129,15 @@ export function HistoryScreen({ navigation }: TabScreenProps<'History'>) {
         renderItem={renderItem}
         contentContainerStyle={styles.list}
         ItemSeparatorComponent={() => <View style={styles.divider} />}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={p.green} />}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={p.textMuted} />}
         ListEmptyComponent={
-          <View style={styles.empty}>
-            <Ionicons name="calendar-outline" size={36} color={p.textFaint} />
-            <Text style={styles.emptyText}>No history yet. Logged days will appear here.</Text>
-          </View>
+          loading ? null : (
+            <EmptyState
+              icon="calendar"
+              title="No days logged yet"
+              hint="Each day you log a meal or water will show up here."
+            />
+          )
         }
       />
     </SafeAreaView>

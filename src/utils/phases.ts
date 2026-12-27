@@ -21,9 +21,9 @@ export interface PhaseKindMeta {
 }
 
 export const PHASE_KINDS: PhaseKindMeta[] = [
-  { kind: 'cut', label: 'Cut', blurb: 'Lose fat — lower calories, protein held high', icon: 'trending-down', calorieFactor: 0.8, proteinFactor: 1.1 },
-  { kind: 'maintain', label: 'Maintain', blurb: 'Hold steady at your current targets', icon: 'remove', calorieFactor: 1, proteinFactor: 1 },
-  { kind: 'bulk', label: 'Bulk', blurb: 'Build muscle — a calorie surplus', icon: 'trending-up', calorieFactor: 1.15, proteinFactor: 1.05 },
+  { kind: 'cut', label: 'Cut', blurb: 'Lose fat: lower calories, protein held high', icon: 'trend-down', calorieFactor: 0.8, proteinFactor: 1.1 },
+  { kind: 'maintain', label: 'Maintain', blurb: 'Hold steady at your current targets', icon: 'minus', calorieFactor: 1, proteinFactor: 1 },
+  { kind: 'bulk', label: 'Bulk', blurb: 'Build muscle: a calorie surplus', icon: 'trend-up', calorieFactor: 1.15, proteinFactor: 1.05 },
 ];
 
 export function phaseMeta(kind: PhaseKind): PhaseKindMeta {

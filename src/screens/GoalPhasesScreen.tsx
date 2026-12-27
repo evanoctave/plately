@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useTheme } from '../theme/ThemeContext';
 import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Alert } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '../components/Icon';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Haptics from 'expo-haptics';
@@ -9,7 +9,8 @@ import * as Haptics from 'expo-haptics';
 import { Card, SectionTitle } from '../components/Card';
 import { Button } from '../components/Button';
 import { PlusLock } from '../components/PlusLock';
-import { spacing, font, radius } from '../theme';
+import { spacing, font, radius, alpha } from '../theme';
+import { EmptyState } from '../components/EmptyState';
 import { useSettings } from '../state/useSettings';
 import { usePlus } from '../state/usePlus';
 import { useDiaryRevision } from '../state/useDiary';
@@ -31,7 +32,7 @@ export function GoalPhasesScreen({ navigation }: RootStackScreenProps<'GoalPhase
   if (!active) {
     return (
       <PlusLock
-        icon="trending-up"
+        icon="trend-up"
         title="Goal phases"
         description="Plan cut, maintain and bulk phases. Activate one and your daily macro targets update across the whole app."
         highlights={[
@@ -120,15 +121,12 @@ function GoalPhases() {
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Text style={styles.intro}>
-          Activate a phase and its targets replace your daily goals everywhere — rings, macros and
+          Activate a phase and its targets replace your daily goals everywhere: rings, macros and
           insights. Switch back any time.
         </Text>
 
         {phases.length === 0 && !creating && (
-          <Card style={styles.empty}>
-            <Ionicons name="trending-up" size={30} color={p.textFaint} />
-            <Text style={styles.emptyText}>No phases yet. Create your first cut, maintain or bulk.</Text>
-          </Card>
+          <EmptyState icon="trend-up" title="No phases yet" hint="Create a cut, maintain, or bulk phase and switch between them in a tap." compact />
         )}
 
         {phases.map((phase) => {
@@ -137,8 +135,8 @@ function GoalPhases() {
           return (
             <Card key={phase.id} style={[styles.phaseCard, isActive && { borderColor: accent }]}>
               <View style={styles.phaseHeader}>
-                <View style={[styles.kindChip, { backgroundColor: accent + '1A' }]}>
-                  <Ionicons name={meta.icon as never} size={13} color={accent} />
+                <View style={[styles.kindChip, { backgroundColor: alpha(accent, 0.12) }]}>
+                  <Icon name={meta.icon} size={13} weight="bold" color={accent} />
                   <Text style={[styles.kindChipText, { color: accent }]}>{meta.label}</Text>
                 </View>
                 <Text style={styles.phaseName}>{phase.name}</Text>
@@ -168,7 +166,7 @@ function GoalPhases() {
                   style={({ pressed }) => [styles.deleteBtn, pressed && { opacity: 0.6 }]}
                   accessibilityLabel={`Delete ${phase.name}`}
                 >
-                  <Ionicons name="trash-outline" size={20} color={p.red} />
+                  <Icon name="trash" size={20} color={p.red} />
                 </Pressable>
               </View>
             </Card>
@@ -195,7 +193,7 @@ function GoalPhases() {
                     onPress={() => setKind(m.kind)}
                     style={[styles.kindOption, on && { borderColor: accent, backgroundColor: accent + '1A' }]}
                   >
-                    <Ionicons name={m.icon as never} size={18} color={on ? accent : p.textMuted} />
+                    <Icon name={m.icon} size={18} weight={on ? 'duotone' : 'regular'} color={on ? accent : p.textMuted} />
                     <Text style={[styles.kindOptionText, on && { color: accent }]}>{m.label}</Text>
                   </Pressable>
                 );

@@ -1,29 +1,42 @@
+// =============================================================================
+// BarcodeScanScreen — Fullscreen barcode scanner
+// =============================================================================
+// Same chrome as the camera (close button, hint, corner guides). Lookups go to
+// Open Food Facts; a hit routes straight to ConfirmFood, a miss offers a
+// rescan or a custom food.
+
 import { useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, Pressable } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, Linking } from 'react-native';
+import Animated, { FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '../components/Icon';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '../components/Button';
+import { Tap } from '../components/Tap';
+import { cameraPermissionAction } from '../permissions/cameraRequest';
 import { spacing, font, radius } from '../theme';
 import type { Palette } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
+import { useMotion } from '../theme/motion';
 import { lookupBarcode } from '../data/openFoodFacts';
 import { registerTransientFood } from '../data/catalog';
 import type { RootStackScreenProps } from '../navigation/types';
 
 const BARCODE_TYPES = ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'code39'] as const;
+const WHITE = '#FFFFFF';
+const INK = '#0B0B0E';
 
 type Phase = 'scanning' | 'looking_up' | 'not_found' | 'error';
 
 export function BarcodeScanScreen({ navigation }: RootStackScreenProps<'BarcodeScan'>) {
   const p = useTheme();
+  const m = useMotion();
   const styles = useMemo(() => makeStyles(p), [p]);
   const [permission, requestPermission] = useCameraPermissions();
   const [phase, setPhase] = useState<Phase>('scanning');
   const [lastCode, setLastCode] = useState<string | null>(null);
-  // Guard so we only process one scan at a time.
   const busy = useRef(false);
 
   const handleScan = async (result: BarcodeScanningResult) => {
@@ -34,6 +47,7 @@ export function BarcodeScanScreen({ navigation }: RootStackScreenProps<'BarcodeS
     busy.current = true;
     setLastCode(code);
     setPhase('looking_up');
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
 
     const lookup = await lookupBarcode(code);
     if (lookup.status === 'found') {
@@ -46,6 +60,7 @@ export function BarcodeScanScreen({ navigation }: RootStackScreenProps<'BarcodeS
       });
       return;
     }
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => undefined);
     setPhase(lookup.status === 'not_found' ? 'not_found' : 'error');
     busy.current = false;
   };
@@ -57,27 +72,42 @@ export function BarcodeScanScreen({ navigation }: RootStackScreenProps<'BarcodeS
   };
 
   if (!permission) {
-    return (
-      <View style={styles.centered}>
-        <ActivityIndicator color={p.green} />
-      </View>
-    );
+    return <View style={styles.blank} />;
   }
 
   if (!permission.granted) {
+    const permissionAction = cameraPermissionAction(permission.canAskAgain);
+    const continueToScanner = () => {
+      if (permissionAction.kind === 'settings') {
+        void Linking.openSettings();
+        return;
+      }
+      void requestPermission();
+    };
+
     return (
       <SafeAreaView style={styles.permission}>
-        <Ionicons name="barcode-outline" size={56} color={p.textMuted} />
-        <Text style={styles.permTitle}>Camera access needed</Text>
-        <Text style={styles.permBody}>
-          Allow camera access to scan a product barcode. Lookups use the free, open
-          Open Food Facts database.
-        </Text>
-        <Button label="Allow camera" onPress={() => void requestPermission()} />
-        <Button label="Cancel" variant="ghost" onPress={() => navigation.goBack()} />
+        <View style={styles.permBody}>
+          <View style={styles.permIcon}>
+            <Icon name="barcode" size={32} color={p.textMuted} />
+          </View>
+          <Text style={styles.permTitle}>Camera access</Text>
+          <Text style={styles.permText}>
+            {permissionAction.kind === 'settings'
+              ? 'Camera access is off for EvoEat. Turn it on in Settings to scan a barcode.'
+              : 'EvoEat uses the camera to read product barcodes and look up their nutrition.'}
+          </Text>
+        </View>
+        <View style={styles.permFooter}>
+          <Button label={permissionAction.label} onPress={continueToScanner} />
+          <Button label="Not now" variant="ghost" onPress={() => navigation.goBack()} />
+        </View>
       </SafeAreaView>
     );
   }
+
+  const enter = m.reduced ? undefined : FadeInDown.duration(220);
+  const exit = m.reduced ? undefined : FadeOut.duration(120);
 
   return (
     <View style={styles.root}>
@@ -89,43 +119,47 @@ export function BarcodeScanScreen({ navigation }: RootStackScreenProps<'BarcodeS
       />
       <SafeAreaView style={styles.overlay} edges={['top', 'bottom']}>
         <View style={styles.topBar}>
-          <Pressable onPress={() => navigation.goBack()} style={styles.iconBtn} accessibilityLabel="Close scanner">
-            <Ionicons name="close" size={26} color={p.white} />
-          </Pressable>
-          <View style={styles.hintPill}>
-            <Text style={styles.hintText}>Point at a barcode</Text>
-          </View>
+          <Tap onPress={() => navigation.goBack()} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel="Close scanner">
+            <Icon name="close" size={26} color={WHITE} />
+          </Tap>
+          <Animated.View style={styles.hintPill} entering={m.reduced ? undefined : FadeIn.delay(300).duration(300)}>
+            <Text style={styles.hintText}>Line up the barcode</Text>
+          </Animated.View>
+          <View style={{ width: 52 }} />
         </View>
 
-        <View style={styles.frame} />
+        <View pointerEvents="none" style={styles.frame}>
+          <View style={[styles.corner, styles.tl]} />
+          <View style={[styles.corner, styles.tr]} />
+          <View style={[styles.corner, styles.bl]} />
+          <View style={[styles.corner, styles.br]} />
+        </View>
 
         <View style={styles.bottom}>
           {phase === 'looking_up' && (
-            <View style={styles.statusCard}>
-              <ActivityIndicator color={p.green} />
-              <Text style={styles.statusText}>Looking up {lastCode}…</Text>
-            </View>
+            <Animated.View style={styles.statusCard} entering={enter} exiting={exit}>
+              <ActivityIndicator color={p.text} />
+              <Text style={styles.statusText}>Looking up {lastCode}</Text>
+            </Animated.View>
           )}
           {phase === 'not_found' && (
-            <View style={styles.statusCard}>
-              <Text style={styles.statusTitle}>Not in the database</Text>
+            <Animated.View style={styles.statusCard} entering={enter} exiting={exit}>
+              <Text style={styles.statusTitle}>Not in the database yet</Text>
               <Text style={styles.statusText}>
-                This product isn’t in Open Food Facts yet. Try again or add it as a custom food.
+                Open Food Facts doesn't have this product. Scan again, or add it as a custom food.
               </Text>
               <View style={styles.statusButtons}>
-                <Button label="Scan again" variant="secondary" onPress={rescan} />
-                <Button label="Add custom" onPress={() => navigation.replace('AddCustomFood')} />
+                <Button label="Scan again" variant="secondary" size="sm" onPress={rescan} style={styles.statusBtn} />
+                <Button label="Add custom food" size="sm" onPress={() => navigation.replace('AddCustomFood')} style={styles.statusBtn} />
               </View>
-            </View>
+            </Animated.View>
           )}
           {phase === 'error' && (
-            <View style={styles.statusCard}>
-              <Text style={styles.statusTitle}>Couldn’t connect</Text>
-              <Text style={styles.statusText}>
-                Barcode lookup needs internet. Check your connection and try again.
-              </Text>
-              <Button label="Scan again" variant="secondary" onPress={rescan} />
-            </View>
+            <Animated.View style={styles.statusCard} entering={enter} exiting={exit}>
+              <Text style={styles.statusTitle}>Couldn't connect</Text>
+              <Text style={styles.statusText}>Barcode lookup needs an internet connection.</Text>
+              <Button label="Try again" variant="secondary" size="sm" onPress={rescan} />
+            </Animated.View>
           )}
         </View>
       </SafeAreaView>
@@ -135,34 +169,32 @@ export function BarcodeScanScreen({ navigation }: RootStackScreenProps<'BarcodeS
 
 function makeStyles(p: Palette) {
   return StyleSheet.create({
-    root: { flex: 1, backgroundColor: p.black },
-    centered: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: p.bg },
+    root: { flex: 1, backgroundColor: INK },
+    blank: { flex: 1, backgroundColor: p.bg },
     overlay: { flex: 1, justifyContent: 'space-between' },
-    topBar: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg },
+    topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: spacing.lg },
     hintPill: {
-      backgroundColor: 'rgba(0,0,0,0.45)',
+      backgroundColor: 'rgba(11,11,14,0.55)',
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.sm,
       borderRadius: radius.pill,
     },
-    hintText: { color: p.white, fontSize: font.size.sm },
+    hintText: { color: WHITE, fontSize: font.size.sm, fontFamily: font.family.uiMedium },
     iconBtn: {
       width: 52,
       height: 52,
       borderRadius: radius.pill,
-      backgroundColor: 'rgba(0,0,0,0.4)',
+      backgroundColor: 'rgba(11,11,14,0.5)',
       alignItems: 'center',
       justifyContent: 'center',
     },
-    frame: {
-      alignSelf: 'center',
-      width: '78%',
-      height: 160,
-      borderWidth: 3,
-      borderColor: 'rgba(255,255,255,0.85)',
-      borderRadius: radius.lg,
-    },
-    bottom: { padding: spacing.lg, gap: spacing.md, minHeight: 80 },
+    frame: { alignSelf: 'center', width: '78%', height: 170 },
+    corner: { position: 'absolute', width: 26, height: 26, borderColor: 'rgba(255,255,255,0.85)' },
+    tl: { top: 0, left: 0, borderTopWidth: 2, borderLeftWidth: 2, borderTopLeftRadius: 10 },
+    tr: { top: 0, right: 0, borderTopWidth: 2, borderRightWidth: 2, borderTopRightRadius: 10 },
+    bl: { bottom: 0, left: 0, borderBottomWidth: 2, borderLeftWidth: 2, borderBottomLeftRadius: 10 },
+    br: { bottom: 0, right: 0, borderBottomWidth: 2, borderRightWidth: 2, borderBottomRightRadius: 10 },
+    bottom: { padding: spacing.lg, gap: spacing.md, minHeight: 96 },
     statusCard: {
       backgroundColor: p.surface,
       borderRadius: radius.lg,
@@ -171,23 +203,22 @@ function makeStyles(p: Palette) {
       alignItems: 'center',
     },
     statusTitle: { color: p.text, fontSize: font.size.lg, fontFamily: font.family.uiSemibold },
-    statusText: { color: p.textMuted, fontSize: font.size.sm, textAlign: 'center', lineHeight: 18 },
-    statusButtons: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
-    permission: {
-      flex: 1,
-      backgroundColor: p.bg,
-      padding: spacing.xl,
-      gap: spacing.md,
-      justifyContent: 'center',
+    statusText: { color: p.textMuted, fontSize: font.size.sm, textAlign: 'center', lineHeight: 19, fontFamily: font.family.ui },
+    statusButtons: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm, alignSelf: 'stretch' },
+    statusBtn: { flex: 1 },
+    permission: { flex: 1, backgroundColor: p.bg },
+    permBody: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xl, gap: spacing.sm },
+    permIcon: {
+      width: 72,
+      height: 72,
+      borderRadius: radius.pill,
+      backgroundColor: p.surfaceAlt,
       alignItems: 'center',
-    },
-    permTitle: { color: p.text, fontSize: font.size.xl, fontFamily: font.family.uiBold },
-    permBody: {
-      color: p.textMuted,
-      fontSize: font.size.md,
-      textAlign: 'center',
-      lineHeight: 20,
+      justifyContent: 'center',
       marginBottom: spacing.md,
     },
+    permTitle: { color: p.text, fontSize: font.size.xxl, fontFamily: font.family.uiBold, letterSpacing: -0.5 },
+    permText: { color: p.textMuted, fontSize: font.size.md, textAlign: 'center', lineHeight: 22, maxWidth: 320 },
+    permFooter: { padding: spacing.lg, gap: spacing.xs },
   });
 }

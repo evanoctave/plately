@@ -1,18 +1,22 @@
 // =============================================================================
-// BarChart — Simple vertical bar chart (SVG)
+// BarChart — Vertical bar chart (SVG)
 // =============================================================================
-// Used on the Insights screen for weekly calorie / macro intake. No external
-// chart library — drawn with react-native-svg `Rect`s. Bars can be
-// individually `highlight`ed (used to mark today). Accepts an optional `goal`
-// dashed line and respects the configured accent color.
+// Used on the Insights screen for daily calories. Bars grow from the baseline
+// on first paint and whenever the data changes. Today's bar is drawn in the
+// accent; past days in a muted tint so the current day reads first. The goal
+// is a dashed reference line with its value labeled at the right edge.
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import Svg, { Rect, Line } from 'react-native-svg';
+import Animated, { useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
+import Svg, { Rect, Line, Text as SvgText } from 'react-native-svg';
 
-import { font, spacing } from '../theme';
+import { font, spacing, alpha } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
+import { useMotion } from '../theme/motion';
 import { clamp01 } from '../utils/nutrition';
+
+const AnimatedRect = Animated.createAnimatedComponent(Rect);
 
 export interface BarDatum {
   label: string;
@@ -22,71 +26,85 @@ export interface BarDatum {
 
 interface BarChartProps {
   data: BarDatum[];
-  goal?: number; // optional reference line
+  goal?: number;
   height?: number;
   color?: string;
   unit?: string;
 }
 
-/**
- * SVG bar chart for ~14 bars of daily totals with an optional goal line.
- */
+function Bar({ x, w, h, baseline, fill, rx, delay }: { x: number; w: number; h: number; baseline: number; fill: string; rx: number; delay: number }) {
+  const m = useMotion();
+  const grow = useSharedValue(0);
+  useEffect(() => {
+    grow.value = 0;
+    grow.value = withTiming(1, { ...m.timing('reveal'), duration: m.ms('reveal') + delay });
+  }, [h, m, grow, delay]);
+  const props = useAnimatedProps(() => ({
+    y: baseline - h * grow.value,
+    height: Math.max(h * grow.value, 0),
+  }));
+  return <AnimatedRect x={x} width={w} rx={rx} fill={fill} animatedProps={props} />;
+}
+
 export function BarChart({ data, goal, height = 160, color, unit }: BarChartProps) {
   const p = useTheme();
   const styles = useMemo(() => makeStyles(p), [p]);
+  const [width, setWidth] = useState(0);
   const resolvedColor = color ?? p.accent;
 
-  const max = Math.max(goal ?? 0, ...data.map((d) => d.value), 1);
-  const barAreaHeight = height - 24; // leave room for labels
-  const barWidthPct = 100 / Math.max(data.length, 1);
+  const max = Math.max(goal ?? 0, ...data.map((d) => d.value), 1) * 1.05;
+  const baseline = height - 4;
+  const slot = data.length > 0 && width > 0 ? width / data.length : 0;
+  const barW = Math.max(4, slot * 0.56);
+  const goalY = goal !== undefined && goal > 0 ? baseline - clamp01(goal / max) * baseline : null;
 
   return (
-    <View>
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <View style={{ height }}>
-        <Svg width="100%" height={height}>
-          {goal !== undefined && goal > 0 && (
-            <Line
-              x1="0%"
-              x2="100%"
-              y1={barAreaHeight - clamp01(goal / max) * barAreaHeight}
-              y2={barAreaHeight - clamp01(goal / max) * barAreaHeight}
-              stroke={p.textFaint}
-              strokeWidth={1}
-              strokeDasharray="4 4"
-            />
-          )}
-          {data.map((d, i) => {
-            const h = clamp01(d.value / max) * barAreaHeight;
-            const x = `${i * barWidthPct + barWidthPct * 0.2}%`;
-            const w = `${barWidthPct * 0.6}%`;
-            return (
-              <Rect
-                key={i}
-                x={x}
-                y={barAreaHeight - h}
-                width={w}
-                height={Math.max(h, d.value > 0 ? 2 : 0)}
-                rx={3}
-                fill={d.highlight ? p.accent : d.value > 0 ? resolvedColor : p.surfaceAlt}
-                opacity={d.highlight ? 1 : 0.85}
-              />
-            );
-          })}
-        </Svg>
+        {width > 0 && (
+          <Svg width={width} height={height}>
+            {data.map((d, i) => {
+              const h = clamp01(d.value / max) * baseline;
+              const x = i * slot + (slot - barW) / 2;
+              const fill = d.highlight ? resolvedColor : d.value > 0 ? alpha(resolvedColor, 0.38) : p.surfaceAlt;
+              return (
+                <Bar
+                  key={`${i}-${d.label}`}
+                  x={x}
+                  w={barW}
+                  h={Math.max(h, d.value > 0 ? 3 : 2)}
+                  baseline={baseline}
+                  fill={fill}
+                  rx={Math.min(4, barW / 2)}
+                  delay={i * 14}
+                />
+              );
+            })}
+            {goalY !== null && (
+              <>
+                <Line x1={0} x2={width} y1={goalY} y2={goalY} stroke={p.textFaint} strokeWidth={1} strokeDasharray="3 4" />
+                <SvgText
+                  x={width - 2}
+                  y={goalY - 5}
+                  fill={p.textFaint}
+                  fontSize={10}
+                  fontFamily={font.family.mono}
+                  textAnchor="end"
+                >
+                  {`goal ${Math.round(goal ?? 0)}${unit ? ` ${unit}` : ''}`}
+                </SvgText>
+              </>
+            )}
+          </Svg>
+        )}
       </View>
       <View style={styles.labels}>
         {data.map((d, i) => (
-          <Text key={i} style={[styles.label, d.highlight && styles.labelHighlight]} numberOfLines={1}>
+          <Text key={i} style={[styles.label, d.highlight && { color: resolvedColor, fontFamily: font.family.uiBold }]} numberOfLines={1}>
             {d.label}
           </Text>
         ))}
       </View>
-      {goal !== undefined && goal > 0 && (
-        <Text style={styles.goalNote}>
-          Dashed line = goal ({Math.round(goal)}
-          {unit ? ` ${unit}` : ''})
-        </Text>
-      )}
     </View>
   );
 }
@@ -94,8 +112,6 @@ export function BarChart({ data, goal, height = 160, color, unit }: BarChartProp
 function makeStyles(p: ReturnType<typeof useTheme>) {
   return StyleSheet.create({
     labels: { flexDirection: 'row', marginTop: spacing.xs },
-    label: { flex: 1, textAlign: 'center', color: p.textFaint, fontSize: font.size.xs },
-    labelHighlight: { color: p.accent, fontFamily: font.family.uiBold },
-    goalNote: { color: p.textFaint, fontSize: font.size.xs, marginTop: spacing.sm, textAlign: 'center' },
+    label: { flex: 1, textAlign: 'center', color: p.textFaint, fontSize: 10, fontFamily: font.family.mono },
   });
 }

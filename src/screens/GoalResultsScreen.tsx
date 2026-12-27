@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { Icon, type IconName } from '../components/Icon';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, {
   useSharedValue, useAnimatedStyle, withTiming, Easing, runOnJS,
@@ -9,6 +9,7 @@ import Svg, { Path, Circle } from 'react-native-svg';
 
 import { spacing, font, radius, shadow, macroColors } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
+import { Button } from '../components/Button';
 import { useSettings } from '../state/useSettings';
 import { fmtInt } from '../utils/format';
 import { kgToLb } from '../utils/goals';
@@ -44,7 +45,7 @@ export function GoalResultsScreen({ navigation }: RootStackScreenProps<'GoalResu
       <SafeAreaView style={styles.safe} edges={['top']}>
         <View style={styles.generatingBody}>
           <Text style={styles.pctNum}>{pctNum}%</Text>
-          <Text style={styles.pctTitle}>We're setting{'\n'}everything up for you</Text>
+          <Text style={styles.pctTitle}>Building your plan</Text>
           <View style={styles.track}>
             <Animated.View style={[styles.fill, pctStyle]} />
           </View>
@@ -55,7 +56,7 @@ export function GoalResultsScreen({ navigation }: RootStackScreenProps<'GoalResu
                 <View key={label} style={styles.checkRow}>
                   <Text style={styles.checkText}>{label}</Text>
                   {reached
-                    ? <Ionicons name="checkmark-circle" size={18} color={p.text} />
+                    ? <Icon name="check-circle" size={18} color={p.text} />
                     : <View style={styles.checkPending} />}
                 </View>
               );
@@ -76,7 +77,7 @@ export function GoalResultsScreen({ navigation }: RootStackScreenProps<'GoalResu
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <View style={styles.doneBadge}>
-          <Ionicons name="checkmark-circle" size={26} color={p.accent} />
+          <Icon name="check-circle" size={28} weight="fill" color={p.accent} />
         </View>
         <Text style={styles.goalLine}>
           {direction === 'maintain'
@@ -87,34 +88,34 @@ export function GoalResultsScreen({ navigation }: RootStackScreenProps<'GoalResu
         <ProgressChart currentLb={currentLb} targetLb={targetLb} direction={direction} styles={styles} p={p} />
 
         <View style={styles.card}>
-          <Text style={styles.cardHeader}>Your daily recommendation</Text>
-          <Text style={styles.cardSub}>You can edit this anytime</Text>
+          <Text style={styles.cardHeader}>Your daily targets</Text>
+          <Text style={styles.cardSub}>Editable any time in Settings</Text>
 
           <View style={styles.bigStat}>
             <View style={styles.bigStatIcon}>
-              <Ionicons name="flame" size={20} color={p.text} />
+              <Icon name="flame" size={20} color={p.text} />
             </View>
             <Text style={styles.bigStatNum}>{fmtInt(goals.calories)}</Text>
             <Text style={styles.bigStatLabel}>Calories</Text>
           </View>
 
           <View style={styles.macroRow}>
-            <Macro label="Protein" v={`${fmtInt(goals.protein)}g`} color={macroColors.protein} icon="fitness" styles={styles} />
+            <Macro label="Protein" v={`${fmtInt(goals.protein)}g`} color={macroColors.protein} icon="barbell" styles={styles} />
             <Macro label="Carbs" v={`${fmtInt(goals.carbs)}g`} color={macroColors.carbs} icon="leaf" styles={styles} />
             <Macro label="Fats" v={`${fmtInt(goals.fat)}g`} color={macroColors.fat} icon="water" styles={styles} />
           </View>
         </View>
 
         <View style={styles.howCard}>
-          <Text style={styles.howHeader}>How to reach your goals</Text>
+          <Text style={styles.howHeader}>How to get there</Text>
           {[
             { i: 'camera' as const, t: 'Snap or log every meal' },
-            { i: 'pie-chart' as const, t: 'Balance protein, carbs, fat' },
+            { i: 'chart-pie' as const, t: 'Balance protein, carbs, fat' },
             { i: 'flame' as const, t: 'Stay close to your daily calories' },
-            { i: 'trending-up' as const, t: 'Weigh in weekly to track progress' },
+            { i: 'trend-up' as const, t: 'Weigh in weekly to track progress' },
           ].map((row) => (
             <View key={row.t} style={styles.howRow}>
-              <View style={styles.howIcon}><Ionicons name={row.i} size={18} color={p.text} /></View>
+              <View style={styles.howIcon}><Icon name={row.i} size={18} weight="duotone" color={p.text} /></View>
               <Text style={styles.howText}>{row.t}</Text>
             </View>
           ))}
@@ -122,24 +123,17 @@ export function GoalResultsScreen({ navigation }: RootStackScreenProps<'GoalResu
       </ScrollView>
 
       <View style={styles.footer}>
-        <Pressable
-          onPress={() => navigation.navigate('Auth', { mode: 'signup' })}
-          style={styles.cta}
-          accessibilityRole="button"
-          accessibilityLabel="Let's get started"
-        >
-          <Text style={styles.ctaText}>Let's get started!</Text>
-        </Pressable>
+        <Button label="Start tracking" onPress={() => navigation.navigate('Auth', { mode: 'signup' })} />
       </View>
     </SafeAreaView>
   );
 }
 
-function Macro({ label, v, color, icon, styles }: { label: string; v: string; color: string; icon: keyof typeof import('@expo/vector-icons').Ionicons.glyphMap; styles: ReturnType<typeof makeStyles> }) {
+function Macro({ label, v, color, icon, styles }: { label: string; v: string; color: string; icon: IconName; styles: ReturnType<typeof makeStyles> }) {
   return (
     <View style={styles.macro}>
       <View style={[styles.macroIcon, { backgroundColor: color + '22' }]}>
-        <Ionicons name={icon} size={14} color={color} />
+        <Icon name={icon} size={14} color={color} />
       </View>
       <Text style={styles.macroV}>{v}</Text>
       <Text style={styles.macroL}>{label}</Text>
@@ -220,7 +214,6 @@ function makeStyles(p: ReturnType<typeof useTheme>) {
     howText: { color: p.text, fontSize: font.size.md, fontFamily: font.family.uiMedium },
 
     footer: { padding: spacing.lg },
-    cta: { backgroundColor: p.text, borderRadius: radius.pill, paddingVertical: spacing.md + 2, alignItems: 'center' },
-    ctaText: { color: p.white, fontSize: font.size.md, fontFamily: font.family.uiBold },
+
   });
 }

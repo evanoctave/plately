@@ -13,7 +13,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '../components/Icon';
 
 import { AiKeyFields } from '../components/AiKeyFields';
 import { Button } from '../components/Button';
@@ -55,11 +55,11 @@ export function AiProviderScreen() {
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={styles.intro}>
         Use your own AI account to analyze meal photos. It estimates the food, the portion, and
-        full nutrition — usually far more accurate than the on-device model, and it handles
+        full nutrition. Usually far more accurate than the on-device model, and it handles
         restaurant plates and mixed meals.
       </Text>
       <Text style={styles.intro}>
-        This needs an API key, which is separate from a Claude Pro or ChatGPT Plus subscription —
+        This needs an API key, which is separate from a Claude Pro or ChatGPT Plus subscription;
         those do not include API access. Gemini has a free tier. OpenAI and Anthropic bill per
         photo, typically well under a cent.
       </Text>
@@ -71,7 +71,7 @@ export function AiProviderScreen() {
       {saved && (
         <Card style={styles.statusCard}>
           <View style={styles.statusRow}>
-            <Ionicons name="checkmark-circle" size={20} color={p.green} />
+            <Icon name="check-circle" size={20} color={p.accent} />
             <Text style={styles.statusText}>
               {PROVIDER_LABELS[saved]} · {maskedSaved ?? 'key missing'}
             </Text>

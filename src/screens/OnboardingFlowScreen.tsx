@@ -1,17 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, Pressable,
+  View, Text, StyleSheet, ScrollView,
   KeyboardAvoidingView, Platform, useWindowDimensions,
   type NativeScrollEvent, type NativeSyntheticEvent,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon, type IconName } from '../components/Icon';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, {
-  useSharedValue, useAnimatedStyle, withTiming, Easing,
+  useSharedValue, useAnimatedStyle, withTiming, FadeIn, FadeOut,
 } from 'react-native-reanimated';
 
 import { spacing, font, radius, shadow } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
+import { useMotion } from '../theme/motion';
+import { Segmented } from '../components/Segmented';
+import { Button } from '../components/Button';
+import { Tap } from '../components/Tap';
 import { useSettings } from '../state/useSettings';
 import { AiKeyFields } from '../components/AiKeyFields';
 import { useAiKeyForm } from '../ai/useAiKeyForm';
@@ -32,35 +36,35 @@ const WORKOUT_BUCKETS = [
 const DIETS = ['Balanced', 'Whole-food focus', 'Mediterranean', 'Pescatarian', 'Vegetarian', 'Vegan', 'Low-carb', 'Keto', 'Paleo'];
 
 const OBSTACLES = [
-  { id: 'consistency', label: 'Lack of consistency', icon: 'stats-chart' as const },
-  { id: 'habits', label: 'Unhealthy eating habits', icon: 'fast-food' as const },
-  { id: 'support', label: 'Lack of support', icon: 'people' as const },
+  { id: 'consistency', label: 'Lack of consistency', icon: 'chart-bar' as const },
+  { id: 'habits', label: 'Unhealthy eating habits', icon: 'burger' as const },
+  { id: 'support', label: 'Lack of support', icon: 'users' as const },
   { id: 'busy', label: 'Busy schedule', icon: 'calendar' as const },
-  { id: 'inspiration', label: 'Lack of meal inspiration', icon: 'bulb' as const },
+  { id: 'inspiration', label: 'Lack of meal inspiration', icon: 'lightbulb' as const },
 ];
 
 const REFERRAL = ['Facebook', 'X', 'TikTok', 'Instagram', 'App Store', 'YouTube', 'Google', 'Friend'];
 
-const SOURCE_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
-  Facebook: 'logo-facebook',
-  X: 'logo-twitter',
-  TikTok: 'logo-tiktok',
-  Instagram: 'logo-instagram',
-  'App Store': 'logo-apple-appstore',
-  YouTube: 'logo-youtube',
-  Google: 'logo-google',
-  Friend: 'people',
+const SOURCE_ICONS: Record<string, IconName> = {
+  Facebook: 'facebook',
+  X: 'x-logo',
+  TikTok: 'tiktok',
+  Instagram: 'instagram',
+  'App Store': 'app-store',
+  YouTube: 'youtube',
+  Google: 'google',
+  Friend: 'users',
 };
 
 type StepId =
   | 'sex' | 'workouts' | 'tried' | 'birth' | 'height' | 'weight'
   | 'goal' | 'target' | 'speed' | 'trainer' | 'diet'
-  | 'obstacles' | 'referral' | 'ai' | 'notifications';
+  | 'obstacles' | 'referral' | 'ai' | 'bell';
 
 const STEPS: StepId[] = [
   'sex', 'workouts', 'tried', 'birth', 'height', 'weight',
   'goal', 'target', 'speed', 'trainer', 'diet',
-  'obstacles', 'referral', 'ai', 'notifications',
+  'obstacles', 'referral', 'ai', 'bell',
 ];
 
 function makeStyles(p: ReturnType<typeof useTheme>) {
@@ -89,16 +93,13 @@ function makeStyles(p: ReturnType<typeof useTheme>) {
     radioOn: { borderColor: p.text, backgroundColor: p.text },
     radioDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: p.surface },
 
-    unitToggle: { flexDirection: 'row', alignSelf: 'center', backgroundColor: p.surfaceAlt, borderRadius: radius.pill, padding: 4 },
-    unitOpt: { paddingHorizontal: spacing.lg, paddingVertical: 6, borderRadius: radius.pill },
-    unitOptOn: { backgroundColor: p.surface, ...shadow.card },
+    unitToggle: { alignSelf: 'center', width: 180 },
     unitTxt: { color: p.textMuted, fontSize: font.size.sm, fontFamily: font.family.uiSemibold },
-    unitTxtOn: { color: p.text },
 
     pickerRow: { flexDirection: 'row', gap: spacing.sm, justifyContent: 'center' },
 
     speedChip: {
-      flex: 1, alignItems: 'center', gap: 6,
+      alignItems: 'center', gap: 6,
       paddingVertical: spacing.md, borderRadius: radius.lg,
       backgroundColor: p.surface, borderWidth: 1.5, borderColor: p.border,
     },
@@ -153,6 +154,7 @@ type Styles = ReturnType<typeof makeStyles>;
 
 export function OnboardingFlowScreen({ navigation }: RootStackScreenProps<'OnboardingFlow'>) {
   const p = useTheme();
+  const m = useMotion();
   const updateProfile = useSettings((s) => s.updateProfile);
   const setGoals = useSettings((s) => s.setGoals);
 
@@ -264,9 +266,9 @@ export function OnboardingFlowScreen({ navigation }: RootStackScreenProps<'Onboa
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.headerRow}>
-          <Pressable onPress={back} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back">
-            <Ionicons name="arrow-back" size={22} color={p.text} />
-          </Pressable>
+          <Tap onPress={back} hitSlop={12} scaleTo={0.9} accessibilityRole="button" accessibilityLabel="Back">
+            <Icon name="arrow-left" size={22} color={p.text} />
+          </Tap>
           <ProgressBar styles={styles} progress={progress} />
         </View>
 
@@ -275,6 +277,12 @@ export function OnboardingFlowScreen({ navigation }: RootStackScreenProps<'Onboa
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
+          <Animated.View
+            key={stepId}
+            entering={m.reduced ? undefined : FadeIn.duration(240)}
+            exiting={m.reduced ? undefined : FadeOut.duration(120)}
+            style={{ gap: spacing.xl }}
+          >
           {stepId === 'sex' && (
             <Question title="Choose your sex" subtitle="This helps personalize your experience." styles={styles}>
               <ChoiceList
@@ -285,7 +293,7 @@ export function OnboardingFlowScreen({ navigation }: RootStackScreenProps<'Onboa
                 options={[
                   { value: 'male', label: 'Male', icon: 'male' },
                   { value: 'female', label: 'Female', icon: 'female' },
-                  { value: 'other', label: 'Other', icon: 'apps' },
+                  { value: 'other', label: 'Other', icon: 'grid' },
                 ]}
               />
             </Question>
@@ -299,7 +307,7 @@ export function OnboardingFlowScreen({ navigation }: RootStackScreenProps<'Onboa
                 value={String(workouts)}
                 onChange={(v) => setWorkouts(Number(v) as 0 | 1 | 2)}
                 options={WORKOUT_BUCKETS.map((b, i) => ({
-                  value: String(i), label: b.label, sub: b.subtitle, icon: 'fitness',
+                  value: String(i), label: b.label, sub: b.subtitle, icon: 'barbell',
                 }))}
               />
             </Question>
@@ -359,7 +367,7 @@ export function OnboardingFlowScreen({ navigation }: RootStackScreenProps<'Onboa
                 onChange={(v) => setGoalDir(v as GoalDirection)}
                 options={[
                   { value: 'lose', label: DIRECTION_LABELS.lose, icon: 'arrow-down' },
-                  { value: 'maintain', label: DIRECTION_LABELS.maintain, icon: 'remove' },
+                  { value: 'maintain', label: DIRECTION_LABELS.maintain, icon: 'minus' },
                   { value: 'gain', label: DIRECTION_LABELS.gain, icon: 'arrow-up' },
                 ]}
               />
@@ -375,7 +383,7 @@ export function OnboardingFlowScreen({ navigation }: RootStackScreenProps<'Onboa
             </Question>
           )}
           {stepId === 'target' && goalDir === 'maintain' && (
-            <Question title="Your target is your current weight" subtitle="Skip ahead — you're set to maintain." styles={styles} />
+            <Question title="Your target is your current weight" subtitle="You're set to maintain, so there is nothing to pick here." styles={styles} />
           )}
 
           {stepId === 'speed' && (
@@ -397,7 +405,7 @@ export function OnboardingFlowScreen({ navigation }: RootStackScreenProps<'Onboa
                 iconColor={p.text}
                 value={diet ?? ''}
                 onChange={(v) => setDiet(typeof v === 'string' ? v : v[0] ?? null)}
-                options={DIETS.map((d) => ({ value: d, label: d, icon: 'restaurant' }))}
+                options={DIETS.map((d) => ({ value: d, label: d, icon: 'fork-knife' }))}
               />
             </Question>
           )}
@@ -422,7 +430,7 @@ export function OnboardingFlowScreen({ navigation }: RootStackScreenProps<'Onboa
                 iconColor={p.text}
                 value={referral ?? ''}
                 onChange={(v) => setReferral(typeof v === 'string' ? v : v[0] ?? null)}
-                options={REFERRAL.map((r) => ({ value: r, label: r, icon: SOURCE_ICONS[r] ?? 'apps' }))}
+                options={REFERRAL.map((r) => ({ value: r, label: r, icon: SOURCE_ICONS[r] ?? 'grid' }))}
               />
             </Question>
           )}
@@ -437,7 +445,7 @@ export function OnboardingFlowScreen({ navigation }: RootStackScreenProps<'Onboa
             </Question>
           )}
 
-          {stepId === 'notifications' && (
+          {stepId === 'bell' && (
             <Question title="Stay on track with EvoEat notifications" subtitle="We'll remind you to log meals and check in on your streak." styles={styles}>
               <View style={styles.notifPreview}>
                 <Text style={styles.notifTitle}>EvoEat would like to send you Notifications</Text>
@@ -448,43 +456,26 @@ export function OnboardingFlowScreen({ navigation }: RootStackScreenProps<'Onboa
               </View>
             </Question>
           )}
+          </Animated.View>
         </ScrollView>
 
         <View style={styles.footer}>
           {stepId === 'ai' ? (
             <View style={{ gap: spacing.sm }}>
-              <Pressable
-                disabled={aiForm.apiKey.trim().length === 0 || aiForm.testing}
+              <Button
+                label={aiForm.verified ? 'Save and continue' : 'Test connection'}
+                disabled={aiForm.apiKey.trim().length === 0}
+                loading={aiForm.testing}
                 onPress={() => void (aiForm.verified ? saveAiKeyThenNext() : aiForm.test())}
-                style={[
-                  styles.cta,
-                  (aiForm.apiKey.trim().length === 0 || aiForm.testing) && styles.ctaDisabled,
-                ]}
-                accessibilityRole="button"
-              >
-                <Text style={styles.ctaText}>
-                  {aiForm.testing ? 'Testing…' : aiForm.verified ? 'Save & continue' : 'Test connection'}
-                </Text>
-              </Pressable>
-              <Pressable
+              />
+              <Button
+                label="Skip, use the free on-device model"
+                variant="secondary"
                 onPress={skipAiKey}
-                style={styles.ctaSecondary}
-                accessibilityRole="button"
-                accessibilityLabel="Skip AI setup"
-              >
-                <Text style={styles.ctaSecondaryText}>Skip — use the free on-device model</Text>
-              </Pressable>
+              />
             </View>
           ) : (
-            <Pressable
-              disabled={!canContinue}
-              onPress={next}
-              style={[styles.cta, !canContinue && styles.ctaDisabled]}
-              accessibilityRole="button"
-              accessibilityLabel="Continue"
-            >
-              <Text style={styles.ctaText}>Continue</Text>
-            </Pressable>
+            <Button label={idx >= totalSteps - 1 ? 'Finish' : 'Continue'} disabled={!canContinue} onPress={next} />
           )}
         </View>
       </KeyboardAvoidingView>
@@ -492,11 +483,14 @@ export function OnboardingFlowScreen({ navigation }: RootStackScreenProps<'Onboa
   );
 }
 
-/* — Shared UI pieces — */
+/* Shared UI pieces */
 
 function ProgressBar({ progress, styles }: { progress: number; styles: Styles }) {
+  const m = useMotion();
   const width = useSharedValue(progress);
-  width.value = withTiming(progress, { duration: 350, easing: Easing.out(Easing.cubic) });
+  useEffect(() => {
+    width.value = withTiming(progress, m.timing('slow'));
+  }, [progress, m, width]);
   const aStyle = useAnimatedStyle(() => ({ width: `${width.value * 100}%` }));
   return (
     <View style={styles.progressTrack}>
@@ -517,7 +511,7 @@ function Question({ title, subtitle, children, styles }: { title: string; subtit
   );
 }
 
-interface ChoiceOpt { value: string; label: string; sub?: string; icon?: keyof typeof Ionicons.glyphMap }
+interface ChoiceOpt { value: string; label: string; sub?: string; icon?: IconName }
 
 function ChoiceList({
   value, onChange, options, multi = false, styles, iconColor,
@@ -547,15 +541,18 @@ function ChoiceList({
       {options.map((opt) => {
         const selected = isSelected(opt.value);
         return (
-          <Pressable
+          <Tap
             key={opt.value}
             onPress={() => toggle(opt.value)}
+            haptic="selection"
+            scaleTo={0.98}
+            dimTo={0.9}
             style={[styles.choice, selected && styles.choiceSelected]}
             accessibilityRole={multi ? 'checkbox' : 'radio'}
             accessibilityState={{ checked: selected, selected }}
             accessibilityLabel={opt.label}
           >
-            {opt.icon && <Ionicons name={opt.icon} size={20} color={iconColor} />}
+            {opt.icon && <Icon name={opt.icon} size={20} color={iconColor} />}
             <View style={{ flex: 1 }}>
               <Text style={styles.choiceLabel}>{opt.label}</Text>
               {opt.sub && <Text style={styles.choiceSub}>{opt.sub}</Text>}
@@ -563,7 +560,7 @@ function ChoiceList({
             <View style={[styles.radio, selected && styles.radioOn]}>
               {selected && <View style={styles.radioDot} />}
             </View>
-          </Pressable>
+          </Tap>
         );
       })}
     </View>
@@ -587,14 +584,15 @@ function YesNo({ value, onChange, styles, iconColor }: { value: boolean | null; 
 
 function UnitToggle({ a, b, value, onChange, styles }: { a: string; b: string; value: 'a' | 'b'; onChange: (v: 'a' | 'b') => void; styles: Styles }) {
   return (
-    <View style={styles.unitToggle}>
-      <Pressable onPress={() => onChange('a')} style={[styles.unitOpt, value === 'a' && styles.unitOptOn]}>
-        <Text style={[styles.unitTxt, value === 'a' && styles.unitTxtOn]}>{a}</Text>
-      </Pressable>
-      <Pressable onPress={() => onChange('b')} style={[styles.unitOpt, value === 'b' && styles.unitOptOn]}>
-        <Text style={[styles.unitTxt, value === 'b' && styles.unitTxtOn]}>{b}</Text>
-      </Pressable>
-    </View>
+    <Segmented
+      style={styles.unitToggle}
+      options={[
+        { value: 'a', label: a },
+        { value: 'b', label: b },
+      ]}
+      value={value}
+      onChange={onChange}
+    />
   );
 }
 
@@ -758,7 +756,7 @@ function RulerSlider({
 function SpeedSlider({ value, onChange, direction, styles, textColor, textMuted }: { value: number; onChange: (n: number) => void; direction: GoalDirection; styles: Styles; textColor: string; textMuted: string }) {
   const lbsLabels = direction === 'lose' ? ['-0.5', '-1.0', '-1.7'] : direction === 'gain' ? ['0.5', '1.0', '1.7'] : ['0.0', '0.0', '0.0'];
   const speed = ['Slow', 'Recommended', 'Fast'];
-  const icons: (keyof typeof Ionicons.glyphMap)[] = ['walk', 'speedometer', 'flash'];
+  const icons: IconName[] = ['walk', 'gauge', 'lightning'];
   return (
     <View style={{ gap: spacing.lg }}>
       <View style={{ alignItems: 'center', gap: 4 }}>
@@ -767,14 +765,19 @@ function SpeedSlider({ value, onChange, direction, styles, textColor, textMuted 
       </View>
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
         {speed.map((s, i) => (
-          <Pressable
+          <Tap
             key={s}
             onPress={() => onChange(i)}
+            haptic="selection"
+            wrapperStyle={{ flex: 1 }}
             style={[styles.speedChip, value === i && styles.speedChipOn]}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: value === i }}
+            accessibilityLabel={s}
           >
-            <Ionicons name={icons[i]} size={20} color={value === i ? textColor : textMuted} />
+            <Icon name={icons[i] ?? 'gauge'} size={20} color={value === i ? textColor : textMuted} />
             <Text style={[styles.speedTxt, value === i && { color: textColor }]}>{s}</Text>
-          </Pressable>
+          </Tap>
         ))}
       </View>
     </View>

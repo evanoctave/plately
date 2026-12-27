@@ -14,27 +14,26 @@
 //           └── Detail screens (ConfirmFood, DayDetail, Achievements, etc.)
 //
 // Custom UI:
-//   `AnimatedTabBar` is a hand-rolled bottom tab bar. It draws a sliding accent
-//   pill behind the active tab and animates with react-native-reanimated. This
-//   replaces React Navigation's default tab bar entirely.
+//   `AnimatedTabBar` is a hand-rolled bottom tab bar. The active tab gets a
+//   filled glyph and a sliding accent pill; inactive tabs use the outline
+//   glyph. Stack headers use the app typeface so native chrome matches.
 //
 // To add a screen: register it in `RootStackParamList` (../navigation/types.ts)
 // then add a `<Stack.Screen>` here with the matching name.
 
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { View, Text, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-} from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
-import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
+import { Icon, type IconName } from '../components/Icon';
+import * as Haptics from 'expo-haptics';
+import { DarkTheme, DefaultTheme, NavigationContainer, type InitialState } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { font, spacing, radius } from '../theme';
+import { font, spacing, radius, alpha } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
+import { useMotion } from '../theme/motion';
 import { useSettings } from '../state/useSettings';
 import type { RootStackParamList, TabParamList } from './types';
 
@@ -71,17 +70,14 @@ import { MealPlannerScreen } from '../screens/MealPlannerScreen';
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<TabParamList>();
 
-// Ionicons name for each tab. `as keyof` is asserted because RN's type for
-// `Ionicons.name` is a union of ~1000 strings — too noisy to redeclare.
-const TAB_ICONS: Record<string, React.ComponentProps<typeof Ionicons>['name']> = {
+// Filled glyph for the focused tab, regular for the rest (the iOS convention).
+const TAB_ICONS: Record<string, IconName> = {
   Home: 'today',
-  Insights: 'stats-chart',
-  History: 'calendar',
-  Settings: 'settings',
+  Insights: 'chart-bar',
+  History: 'calendar-dots',
+  Settings: 'gear',
 };
 
-// Display labels under each tab icon. Route names stay machine-friendly
-// ("Home") while the user-visible string can differ ("Today").
 const TAB_LABELS: Record<string, string> = {
   Home: 'Today',
   Insights: 'Insights',
@@ -89,39 +85,39 @@ const TAB_LABELS: Record<string, string> = {
   Settings: 'Settings',
 };
 
-/** Spring used for the sliding tab-bar pill. Gentle, not bouncy. */
-const SPRING = { mass: 0.5, damping: 18, stiffness: 220 };
-/** Width of the animated background pill, in px. */
-const PILL_W = 64;
+const PILL_W = 60;
+const PILL_H = 32;
 
-/**
- * Custom bottom tab bar. Renders a sliding accent-tinted pill behind the
- * focused tab and shows label + icon for each route. Position of the pill is
- * animated whenever the focused index changes.
- */
 function AnimatedTabBar({ state, navigation }: BottomTabBarProps) {
   const p = useTheme();
+  const m = useMotion();
   const accent = useSettings((s) => s.accent);
+  const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
   const tabW = screenWidth / state.routes.length;
 
   const pillX = useSharedValue(state.index * tabW + tabW / 2 - PILL_W / 2);
 
   useEffect(() => {
-    pillX.value = withSpring(state.index * tabW + tabW / 2 - PILL_W / 2, SPRING);
-  }, [state.index, tabW]);
+    pillX.value = withSpring(state.index * tabW + tabW / 2 - PILL_W / 2, m.spring('snappy'));
+  }, [state.index, tabW, m, pillX]);
 
   const pillStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: pillX.value }],
   }));
 
   return (
-    <View style={[tabStyles.bar, { backgroundColor: p.surface, borderTopColor: p.border }]}>
-      <Animated.View style={[tabStyles.pill, pillStyle, { backgroundColor: accent + '22' }]} />
+    <View
+      style={[
+        tabStyles.bar,
+        { backgroundColor: p.surface, borderTopColor: p.border, paddingBottom: Math.max(insets.bottom, spacing.md) },
+      ]}
+    >
+      <Animated.View style={[tabStyles.pill, pillStyle, { backgroundColor: alpha(accent, 0.14) }]} />
 
       {state.routes.map((route, index) => {
         const isFocused = state.index === index;
-        const iconName = TAB_ICONS[route.name] ?? 'ellipse';
+        const iconName = TAB_ICONS[route.name] ?? 'circle';
         const label = TAB_LABELS[route.name] ?? route.name;
 
         const onPress = () => {
@@ -131,6 +127,7 @@ function AnimatedTabBar({ state, navigation }: BottomTabBarProps) {
             canPreventDefault: true,
           });
           if (!isFocused && !event.defaultPrevented) {
+            void Haptics.selectionAsync().catch(() => undefined);
             navigation.navigate(route.name);
           }
         };
@@ -139,24 +136,15 @@ function AnimatedTabBar({ state, navigation }: BottomTabBarProps) {
           <Pressable
             key={route.key}
             onPress={onPress}
-            accessibilityRole="button"
+            accessibilityRole="tab"
             accessibilityLabel={label}
             accessibilityState={{ selected: isFocused }}
             style={tabStyles.tab}
           >
-            <Ionicons
-              name={iconName}
-              size={22}
-              color={isFocused ? accent : p.textFaint}
-            />
-            <Text
-              style={[
-                tabStyles.label,
-                { color: isFocused ? accent : p.textFaint },
-              ]}
-            >
-              {label}
-            </Text>
+            <View style={tabStyles.iconSlot}>
+              <Icon name={iconName} size={24} weight={isFocused ? 'fill' : 'regular'} color={isFocused ? accent : p.textFaint} />
+            </View>
+            <Text style={[tabStyles.label, { color: isFocused ? accent : p.textFaint }]}>{label}</Text>
           </Pressable>
         );
       })}
@@ -167,10 +155,7 @@ function AnimatedTabBar({ state, navigation }: BottomTabBarProps) {
 const tabStyles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#E6E5DD',
-    paddingBottom: 24, // home indicator space
     paddingTop: spacing.sm,
     position: 'relative',
   },
@@ -178,33 +163,26 @@ const tabStyles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
-    paddingVertical: spacing.xs,
+    gap: 2,
   },
+  iconSlot: { height: PILL_H, alignItems: 'center', justifyContent: 'center' },
   label: {
     fontSize: font.size.xs,
     fontFamily: font.family.uiMedium,
-    letterSpacing: 0.2,
+    letterSpacing: 0.1,
   },
   pill: {
     position: 'absolute',
-    top: spacing.xs,
+    top: spacing.sm,
     width: PILL_W,
-    height: 44,
-    borderRadius: radius.lg,
+    height: PILL_H,
+    borderRadius: radius.pill,
   },
 });
 
-/**
- * The bottom-tab container shown after onboarding. Tabs are kept in sync with
- * `TabParamList`. The tab bar is our `AnimatedTabBar`, not the RN default.
- */
 function Tabs() {
   return (
-    <Tab.Navigator
-      tabBar={(props) => <AnimatedTabBar {...props} />}
-      screenOptions={{ headerShown: false }}
-    >
+    <Tab.Navigator tabBar={(props) => <AnimatedTabBar {...props} />} screenOptions={{ headerShown: false }}>
       <Tab.Screen name="Home" component={HomeScreen} options={{ title: 'Today' }} />
       <Tab.Screen name="Insights" component={InsightsScreen} />
       <Tab.Screen name="History" component={HistoryScreen} />
@@ -213,116 +191,77 @@ function Tabs() {
   );
 }
 
-/**
- * The whole app's navigation tree. Conditionally mounts the onboarding stack
- * based on `onboardingComplete`. Once that flips true, the user is moved into
- * the `Tabs` route and the onboarding screens are unmounted entirely.
- */
-export function RootNavigator() {
+export function RootNavigator({ initialState }: { initialState?: InitialState }) {
   const onboardingComplete = useSettings((s) => s.onboardingComplete);
+  const darkMode = useSettings((s) => s.darkMode);
   const accent = useSettings((s) => s.accent);
   const p = useTheme();
 
-  const navTheme = {
-    ...DefaultTheme,
-    colors: {
-      ...DefaultTheme.colors,
-      background: p.bg,
-      card: p.surface,
-      text: p.text,
-      border: p.border,
-      primary: accent,
-    },
-  };
+  const navTheme = useMemo(() => {
+    const base = darkMode ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        background: p.bg,
+        card: p.surface,
+        text: p.text,
+        border: p.border,
+        primary: accent,
+        notification: accent,
+      },
+    };
+  }, [darkMode, p, accent]);
 
   return (
-    <NavigationContainer theme={navTheme}>
+    <NavigationContainer theme={navTheme} initialState={initialState}>
       <Stack.Navigator
         screenOptions={{
           headerStyle: { backgroundColor: p.bg },
           headerTintColor: p.text,
           headerShadowVisible: false,
+          headerTitleStyle: { fontFamily: font.family.uiSemibold, fontSize: font.size.lg, color: p.text },
+          headerBackButtonDisplayMode: 'minimal',
           contentStyle: { backgroundColor: p.bg },
           animation: 'slide_from_right',
         }}
       >
-        {/* Pre-onboarding screens. Mounted only until the user finishes onboarding,
-            then unmounted entirely so they can never be reached again. */}
         {!onboardingComplete && (
           <>
-            <Stack.Screen name="Onboarding" component={OnboardingScreen} options={{ headerShown: false }} />
+            <Stack.Screen name="Onboarding" component={OnboardingScreen} options={{ headerShown: false, animation: 'fade' }} />
             <Stack.Screen name="OnboardingFlow" component={OnboardingFlowScreen} options={{ headerShown: false }} />
-            <Stack.Screen name="GoalResults" component={GoalResultsScreen} options={{ headerShown: false }} />
+            <Stack.Screen name="GoalResults" component={GoalResultsScreen} options={{ headerShown: false, animation: 'fade' }} />
             <Stack.Screen name="Auth" component={AuthScreen} options={{ headerShown: false }} />
           </>
         )}
-        {/* Main app shell. Always mounted; the initial route falls through to
-            this one once onboarding is complete. */}
-        <Stack.Screen name="Tabs" component={Tabs} options={{ headerShown: false }} />
-        {/* Post-onboarding auth presented as a modal (e.g. from Settings "Sign in"). */}
+        <Stack.Screen name="Tabs" component={Tabs} options={{ headerShown: false, animation: 'fade' }} />
         {onboardingComplete && (
           <Stack.Screen name="Auth" component={AuthScreen} options={{ headerShown: false, presentation: 'modal' }} />
         )}
         <Stack.Screen
           name="Camera"
           component={CameraScreen}
-          options={{ headerShown: false, presentation: 'fullScreenModal' }}
+          options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade_from_bottom' }}
         />
-        <Stack.Screen name="Analyze" component={AnalyzeScreen} options={{ title: 'Analyze meal' }} />
+        <Stack.Screen name="Analyze" component={AnalyzeScreen} options={{ title: 'Analyze' }} />
         <Stack.Screen name="AiProvider" component={AiProviderScreen} options={{ title: 'AI analysis' }} />
         <Stack.Screen name="Search" component={SearchScreen} options={{ title: 'Add food' }} />
-        <Stack.Screen
-          name="ConfirmFood"
-          component={ConfirmFoodScreen}
-          options={{ title: 'Confirm' }}
-        />
-        <Stack.Screen name="DayDetail" component={DayDetailScreen} options={{ title: 'Day' }} />
-        <Stack.Screen
-          name="AddCustomFood"
-          component={AddCustomFoodScreen}
-          options={{ title: 'Create food' }}
-        />
+        <Stack.Screen name="ConfirmFood" component={ConfirmFoodScreen} options={{ title: 'Portion' }} />
+        <Stack.Screen name="DayDetail" component={DayDetailScreen} options={{ title: '' }} />
+        <Stack.Screen name="AddCustomFood" component={AddCustomFoodScreen} options={{ title: 'New food' }} />
         <Stack.Screen name="MyFoods" component={MyFoodsScreen} options={{ title: 'My foods' }} />
         <Stack.Screen
           name="BarcodeScan"
           component={BarcodeScanScreen}
-          options={{ headerShown: false, presentation: 'fullScreenModal' }}
+          options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade_from_bottom' }}
         />
-        <Stack.Screen
-          name="GoalCalculator"
-          component={GoalCalculatorScreen}
-          options={{ title: 'Goal calculator' }}
-        />
-        <Stack.Screen
-          name="PrivacyPolicy"
-          component={PrivacyPolicyScreen}
-          options={{ title: 'Privacy Policy' }}
-        />
-        <Stack.Screen
-          name="Terms"
-          component={TermsScreen}
-          options={{ title: 'Terms of Service' }}
-        />
-        <Stack.Screen
-          name="Achievements"
-          component={AchievementsScreen}
-          options={{ title: 'Achievements' }}
-        />
-        <Stack.Screen
-          name="RecipeBuilder"
-          component={RecipeBuilderScreen}
-          options={{ title: 'New recipe' }}
-        />
-        <Stack.Screen
-          name="Appearance"
-          component={AppearanceScreen}
-          options={{ title: 'Appearance' }}
-        />
-        <Stack.Screen
-          name="PlatelyPlus"
-          component={PlatelyPlusScreen}
-          options={{ title: 'EvoEat+' }}
-        />
+        <Stack.Screen name="GoalCalculator" component={GoalCalculatorScreen} options={{ title: 'Goal calculator' }} />
+        <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} options={{ title: 'Privacy Policy' }} />
+        <Stack.Screen name="Terms" component={TermsScreen} options={{ title: 'Terms of Service' }} />
+        <Stack.Screen name="Achievements" component={AchievementsScreen} options={{ title: 'Achievements' }} />
+        <Stack.Screen name="RecipeBuilder" component={RecipeBuilderScreen} options={{ title: 'New recipe' }} />
+        <Stack.Screen name="Appearance" component={AppearanceScreen} options={{ title: 'Appearance' }} />
+        <Stack.Screen name="PlatelyPlus" component={PlatelyPlusScreen} options={{ title: 'EvoEat+' }} />
         <Stack.Screen name="Weight" component={WeightScreen} options={{ title: 'Weight' }} />
         <Stack.Screen name="Fasting" component={FastingScreen} options={{ title: 'Fasting' }} />
         <Stack.Screen name="GoalPhases" component={GoalPhasesScreen} options={{ title: 'Goal phases' }} />

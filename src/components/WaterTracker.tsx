@@ -1,23 +1,23 @@
 // =============================================================================
 // WaterTracker — Daily hydration progress + quick-add chips
 // =============================================================================
-// Shows a thin progress bar (consumed / goal mL), the current vs goal in the
-// user's selected unit (mL / oz), and two quick-add buttons (250 mL & 500 mL,
-// or oz equivalents). Quick-add fires a light haptic and calls `onAdd(ml)`.
-// Goal-met state turns the bar / chips accent-green.
+// A thin bar that animates to consumed / goal, the amounts in the user's
+// unit, and two quick-add chips. The bar switches to the accent once the goal
+// is met so "done" is visible at a glance.
 
-import { useMemo } from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { useEffect, useMemo } from 'react';
+import { View, Text, StyleSheet } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { Icon } from '../components/Icon';
 
-import { radius, spacing, font } from '../theme';
+import { Tap } from './Tap';
+import { radius, spacing, font, alpha } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
+import { useMotion } from '../theme/motion';
 import { clamp01 } from '../utils/nutrition';
 import { mlToDisplay, useSettings } from '../state/useSettings';
 
 interface WaterTrackerProps {
-  /** Water consumed today, in mL (sum of all entries' water content). */
   consumedMl: number;
   goalMl: number;
   onAdd: (ml: number) => void;
@@ -27,45 +27,53 @@ const QUICK_ADDS_ML = [250, 500];
 
 export function WaterTracker({ consumedMl, goalMl, onAdd }: WaterTrackerProps) {
   const p = useTheme();
+  const m = useMotion();
   const styles = useMemo(() => makeStyles(p), [p]);
   const unit = useSettings((s) => s.waterUnit);
   const pct = clamp01(goalMl > 0 ? consumedMl / goalMl : 0);
+  const met = goalMl > 0 && consumedMl >= goalMl;
+  const fill = useSharedValue(0);
 
-  const add = (ml: number) => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    onAdd(ml);
-  };
+  useEffect(() => {
+    fill.value = withTiming(pct, m.timing('reveal'));
+  }, [pct, m, fill]);
+
+  const fillStyle = useAnimatedStyle(() => ({ width: `${fill.value * 100}%` }));
 
   return (
     <View style={styles.container}>
       <View style={styles.header}>
         <View style={styles.titleRow}>
-          <Ionicons name="water" size={18} color={p.water} />
+          <Icon name="water" size={16} weight="fill" color={p.water} />
           <Text style={styles.title}>Water</Text>
         </View>
         <Text style={styles.amount}>
-          {mlToDisplay(consumedMl, unit)} / {mlToDisplay(goalMl, unit)} {unit}
+          <Text style={styles.amountStrong}>{mlToDisplay(consumedMl, unit)}</Text>
+          {' / '}
+          {mlToDisplay(goalMl, unit)} {unit}
         </Text>
       </View>
 
       <View style={styles.track}>
-        <View style={[styles.fill, { width: `${pct * 100}%` }]} />
+        <Animated.View style={[styles.fill, { backgroundColor: met ? p.accent : p.water }, fillStyle]} />
       </View>
 
       <View style={styles.buttons}>
         {QUICK_ADDS_ML.map((ml) => (
-          <Pressable
+          <Tap
             key={ml}
-            onPress={() => add(ml)}
+            onPress={() => onAdd(ml)}
+            haptic="light"
+            scaleTo={0.95}
             accessibilityRole="button"
             accessibilityLabel={`Add ${mlToDisplay(ml, unit)} ${unit} of water`}
-            style={({ pressed }) => [styles.chip, pressed && styles.chipPressed]}
+            style={styles.chip}
           >
-            <Ionicons name="add" size={16} color={p.water} />
+            <Icon name="plus" size={14} weight="bold" color={p.water} />
             <Text style={styles.chipText}>
               {mlToDisplay(ml, unit)} {unit}
             </Text>
-          </Pressable>
+          </Tap>
         ))}
       </View>
     </View>
@@ -76,22 +84,22 @@ function makeStyles(p: ReturnType<typeof useTheme>) {
   return StyleSheet.create({
     container: { gap: spacing.md },
     header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-    title: { color: p.text, fontSize: font.size.lg, fontFamily: font.family.uiSemibold },
+    titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 2 },
+    title: { color: p.text, fontSize: font.size.md, fontFamily: font.family.uiSemibold },
     amount: { color: p.textMuted, fontSize: font.size.sm, fontFamily: font.family.mono },
-    track: { height: 12, borderRadius: radius.pill, backgroundColor: p.surfaceAlt, overflow: 'hidden' },
-    fill: { height: '100%', borderRadius: radius.pill, backgroundColor: p.water },
+    amountStrong: { color: p.text, fontFamily: font.family.monoSemibold },
+    track: { height: 8, borderRadius: radius.pill, backgroundColor: p.surfaceAlt, overflow: 'hidden' },
+    fill: { height: '100%', borderRadius: radius.pill },
     buttons: { flexDirection: 'row', gap: spacing.sm },
     chip: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.xs,
+      gap: 2,
       paddingVertical: spacing.sm,
       paddingHorizontal: spacing.md,
       borderRadius: radius.pill,
-      backgroundColor: p.surfaceAlt,
+      backgroundColor: alpha(p.water, 0.12),
     },
-    chipPressed: { opacity: 0.7 },
     chipText: { color: p.water, fontSize: font.size.sm, fontFamily: font.family.monoSemibold },
   });
 }

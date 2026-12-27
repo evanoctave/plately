@@ -1,33 +1,29 @@
 // =============================================================================
 // PlusLock — Paywall for EvoEat+ features
 // =============================================================================
-// Drop-in screen-level fallback rendered by any Plus-only screen when the
-// user hasn't unlocked EvoEat+. Shows the feature icon, a short pitch, and
-// a CTA that routes to the PlatelyPlusScreen for purchase / unlock. Usage:
+// Rendered by any Plus-only screen when the user hasn't unlocked EvoEat+.
+// Feature glyph, a short pitch, what it does, and one CTA to the EvoEat+ screen.
 //
 //   if (!plusActive) return <PlusLock icon="hourglass" title="Fasting" ... />;
 
 import { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon, type IconName } from '../components/Icon';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from './Button';
-import { spacing, font, radius } from '../theme';
+import { spacing, font, radius, alpha } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
 import { useSettings } from '../state/useSettings';
 
 interface PlusLockProps {
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: IconName;
   title: string;
   description: string;
-  /** Bullet highlights of what the feature does. */
   highlights: string[];
-  /** Open the EvoEat+ screen. */
   onSeePlus: () => void;
 }
 
-/** Full-screen paywall shown when a EvoEat+ feature is opened without entitlement. */
 export function PlusLock({ icon, title, description, highlights, onSeePlus }: PlusLockProps) {
   const p = useTheme();
   const styles = useMemo(() => makeStyles(p), [p]);
@@ -36,11 +32,15 @@ export function PlusLock({ icon, title, description, highlights, onSeePlus }: Pl
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <View style={styles.content}>
-        <View style={[styles.iconWrap, { backgroundColor: accent + '22' }]}>
-          <Ionicons name={icon} size={36} color={accent} />
-          <View style={[styles.lockBadge, { backgroundColor: accent }]}>
-            <Ionicons name="lock-closed" size={12} color={p.white} />
+        <View style={[styles.iconWrap, { backgroundColor: alpha(accent, 0.12) }]}>
+          <Icon name={icon} size={36} weight="duotone" color={accent} />
+          <View style={[styles.lockBadge, { backgroundColor: p.text }]}>
+            <Icon name="lock" size={11} color={p.bg} />
           </View>
+        </View>
+
+        <View style={[styles.badge, { backgroundColor: alpha(accent, 0.12) }]}>
+          <Text style={[styles.badgeText, { color: accent }]}>EvoEat+</Text>
         </View>
 
         <Text style={styles.title}>{title}</Text>
@@ -49,18 +49,15 @@ export function PlusLock({ icon, title, description, highlights, onSeePlus }: Pl
         <View style={styles.highlights}>
           {highlights.map((h) => (
             <View key={h} style={styles.highlightRow}>
-              <Ionicons name="checkmark-circle" size={18} color={accent} />
+              <Icon name="check" size={16} weight="bold" color={accent} />
               <Text style={styles.highlightText}>{h}</Text>
             </View>
           ))}
         </View>
+      </View>
 
-        <View style={[styles.badge, { borderColor: accent }]}>
-          <Ionicons name="star" size={13} color={accent} />
-          <Text style={[styles.badgeText, { color: accent }]}>PLATELY+</Text>
-        </View>
-
-        <Button label="See EvoEat+" onPress={onSeePlus} style={styles.cta} />
+      <View style={styles.footer}>
+        <Button label="See what's in EvoEat+" onPress={onSeePlus} />
       </View>
     </SafeAreaView>
   );
@@ -69,19 +66,19 @@ export function PlusLock({ icon, title, description, highlights, onSeePlus }: Pl
 function makeStyles(p: ReturnType<typeof useTheme>) {
   return StyleSheet.create({
     safe: { flex: 1, backgroundColor: p.bg },
-    content: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md },
+    content: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xl, gap: spacing.sm },
     iconWrap: {
-      width: 88,
-      height: 88,
+      width: 84,
+      height: 84,
       borderRadius: radius.xl,
       alignItems: 'center',
       justifyContent: 'center',
-      marginBottom: spacing.sm,
+      marginBottom: spacing.md,
     },
     lockBadge: {
       position: 'absolute',
-      bottom: -2,
-      right: -2,
+      bottom: -4,
+      right: -4,
       width: 26,
       height: 26,
       borderRadius: radius.pill,
@@ -90,28 +87,19 @@ function makeStyles(p: ReturnType<typeof useTheme>) {
       borderWidth: 3,
       borderColor: p.bg,
     },
-    title: { color: p.text, fontSize: font.size.xl, fontFamily: font.family.uiBold, textAlign: 'center' },
+    badge: { paddingHorizontal: spacing.sm + 2, paddingVertical: 3, borderRadius: radius.pill },
+    badgeText: { fontSize: font.size.xs, fontFamily: font.family.uiBold, letterSpacing: 0.3 },
+    title: { color: p.text, fontSize: font.size.xxl, fontFamily: font.family.uiBold, textAlign: 'center', letterSpacing: -0.5 },
     description: {
       color: p.textMuted,
       fontSize: font.size.md,
-      lineHeight: 21,
+      lineHeight: 22,
       textAlign: 'center',
-      paddingHorizontal: spacing.sm,
+      maxWidth: 320,
     },
-    highlights: { alignSelf: 'stretch', gap: spacing.sm, marginTop: spacing.sm },
-    highlightRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    highlights: { alignSelf: 'stretch', gap: spacing.sm, marginTop: spacing.lg, paddingHorizontal: spacing.sm },
+    highlightRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 2 },
     highlightText: { color: p.text, fontSize: font.size.md, flex: 1 },
-    badge: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.xs,
-      borderWidth: 1,
-      borderRadius: radius.pill,
-      paddingHorizontal: spacing.md,
-      paddingVertical: 5,
-      marginTop: spacing.sm,
-    },
-    badgeText: { fontSize: font.size.xs, fontFamily: font.family.uiBold, letterSpacing: 1 },
-    cta: { alignSelf: 'stretch', marginTop: spacing.xs },
+    footer: { padding: spacing.lg },
   });
 }

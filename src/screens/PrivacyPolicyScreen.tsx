@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, Linking } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '../components/Icon';
 
 import { spacing, font, radius } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
@@ -89,7 +89,7 @@ export function PrivacyPolicyScreen(_props: RootStackScreenProps<'PrivacyPolicy'
           style={styles.contactRow}
           onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)}
         >
-          <Ionicons name="mail-outline" size={18} color={p.green} />
+          <Icon name="envelope" size={18} color={p.accent} />
           <Text style={styles.contactText}>{SUPPORT_EMAIL}</Text>
         </Pressable>
       </Section>
@@ -128,7 +128,7 @@ function makeStyles(p: ReturnType<typeof useTheme>) {
     heading: { color: p.text, fontSize: font.size.lg, fontFamily: font.family.uiBold },
     body: { color: p.textMuted, fontSize: font.size.md, lineHeight: 21 },
     bulletRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
-    dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: p.green, marginTop: 7 },
+    dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: p.accent, marginTop: 7 },
     bulletText: { flex: 1, color: p.textMuted, fontSize: font.size.md, lineHeight: 21 },
     contactRow: {
       flexDirection: 'row',
@@ -138,6 +138,6 @@ function makeStyles(p: ReturnType<typeof useTheme>) {
       borderRadius: radius.md,
       padding: spacing.md,
     },
-    contactText: { color: p.green, fontSize: font.size.md, fontFamily: font.family.uiMedium },
+    contactText: { color: p.accent, fontSize: font.size.md, fontFamily: font.family.uiMedium },
   });
 }

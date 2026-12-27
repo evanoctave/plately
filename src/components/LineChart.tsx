@@ -27,7 +27,7 @@ interface LineChartProps {
 export function LineChart({ data, unit, height = 180, color }: LineChartProps) {
     const p = useTheme();
     const styles = useMemo(() => makeStyles(p), [p]);
-    const resolvedColor = color ?? p.green;
+    const resolvedColor = color ?? p.accent;
 
     const [width, setWidth] = useState(0);
     const onLayout = (e: LayoutChangeEvent) =>

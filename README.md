@@ -128,9 +128,9 @@ Last-Write-Wins on `updated_at`. Photo files stay on the device.
 
 ### Wire up the recognition model
 
-The app works immediately in manual-entry mode. To enable photo recognition,
-point it at a Food-101 `.tflite` model — see **[docs/MODEL.md](docs/MODEL.md)**.
-It downloads once at runtime, then works offline.
+The app works immediately in manual-entry mode. Photo recognition downloads a
+Food-101 `.tflite` model once at runtime, then runs offline. Runtime loading
+lives in [`src/ml/recognizer.ts`](src/ml/recognizer.ts).
 
 ## Project structure
 
@@ -149,19 +149,15 @@ src/
   screens/     Home, Camera, Analyze, Search, Confirm, History, Settings, …
   navigation/  stack + tab navigators
 supabase/      SQL migrations for the cloud sync schema (RLS-scoped)
-docs/          privacy policy, model setup, App Store submission + checklist
+architecture/  runtime, data, feature-flow, service, and security guides
 scripts/       model + asset generators
 ```
 
-## Shipping to the App Store
+## Architecture
 
-See **[docs/APP_STORE_SUBMISSION.md](docs/APP_STORE_SUBMISSION.md)** and the
-guideline-by-guideline **[review checklist](docs/APP_STORE_REVIEW_CHECKLIST.md)**.
-
-Auth, IAP, sync, and notifications rely on native modules + live backends that
-the automated checks can't reach — run the
-**[device test checklist](docs/DEVICE_TEST_CHECKLIST.md)** on real hardware
-before shipping.
+See [`architecture/`](architecture/) for current app structure, data model,
+flows, services, and stack. Auth, IAP, sync, and notifications rely on native
+modules and live backends, so verify them on real hardware before shipping.
 
 ## Disclaimer
 

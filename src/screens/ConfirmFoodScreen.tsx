@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, TextInput } from 'react-native';
 import { Image } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '../components/Icon';
 import * as Haptics from 'expo-haptics';
 
 import { Button } from '../components/Button';
@@ -23,7 +23,9 @@ import { PROVIDER_LABELS, type AiComponent } from '../ai/types';
 import { isFavorite, toggleFavorite } from '../db/favorites';
 import { nutritionForGrams } from '../utils/nutrition';
 import { fmt, fmtInt } from '../utils/format';
-import { logEntry } from '../state/useDiary';
+import { logEntry, removeEntry } from '../state/useDiary';
+import { showToast } from '../state/useToast';
+import { useSettings } from '../state/useSettings';
 import { dayKey } from '../utils/date';
 import type { RootStackScreenProps } from '../navigation/types';
 
@@ -32,14 +34,15 @@ const STEP_OPTIONS = [0.5, 1, 1.5, 2];
 // Stable identity so the component memos below don't re-run every render.
 const NO_COMPONENTS: AiComponent[] = [];
 
-/** Two decimals, unpadded — "0.75 cup" rather than fmt's rounded "0.8 cup". */
+/** Two decimals, unpadded: "0.75 cup" rather than fmt's rounded "0.8 cup". */
 function fmtAmount(value: number): string {
   return String(Math.round(value * 100) / 100);
 }
 
 export function ConfirmFoodScreen({ route, navigation }: RootStackScreenProps<'ConfirmFood'>) {
   const p = useTheme();
-  const styles = useMemo(() => makeStyles(p), [p]);
+  const accent = useSettings((s) => s.accent);
+  const styles = useMemo(() => makeStyles(p, accent), [p, accent]);
   const params = route.params;
   const { photoUri, source } = params;
   const estimate = 'aiEstimate' in params ? params.aiEstimate : undefined;
@@ -54,7 +57,7 @@ export function ConfirmFoodScreen({ route, navigation }: RootStackScreenProps<'C
   const [name, setName] = useState(food?.name ?? '');
 
   // When the model broke the plate down, each food is re-portioned on its own
-  // and the totals are their sum — the single whole-plate stepper cannot
+  // and the totals are their sum. The single whole-plate stepper cannot
   // express "more rice, same chicken", so it steps aside.
   const components = estimate?.components ?? NO_COMPONENTS;
   const scales = useMemo(() => components.map(componentScale), [components]);
@@ -114,6 +117,7 @@ export function ConfirmFoodScreen({ route, navigation }: RootStackScreenProps<'C
 
   const save = () => {
     if (!nutrition) return;
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
     void logEntry({
       day: dayKey(),
       foodId: catalogId,
@@ -122,7 +126,13 @@ export function ConfirmFoodScreen({ route, navigation }: RootStackScreenProps<'C
       photoUri: photoUri ?? null,
       source,
       nutrition,
-    });
+    }).then((entry) =>
+      showToast({
+        title: 'Logged',
+        detail: `${entry.name} · ${fmtInt(entry.calories)} kcal`,
+        action: { label: 'Undo', onPress: () => void removeEntry(entry.id) },
+      }),
+    );
     navigation.navigate('Tabs');
   };
 
@@ -175,8 +185,8 @@ export function ConfirmFoodScreen({ route, navigation }: RootStackScreenProps<'C
             accessibilityLabel={favorite ? 'Remove from favorites' : 'Add to favorites'}
             style={({ pressed }) => [styles.starBtn, pressed && { opacity: 0.6 }]}
           >
-            <Ionicons
-              name={favorite ? 'star' : 'star-outline'}
+            <Icon
+              name={favorite ? 'star' : 'star'}
               size={24}
               color={favorite ? p.amber : p.textMuted}
             />
@@ -207,14 +217,14 @@ export function ConfirmFoodScreen({ route, navigation }: RootStackScreenProps<'C
                   style={styles.componentStepBtn}
                   accessibilityLabel={`Less ${component.name}`}
                 >
-                  <Ionicons name="remove" size={20} color={p.text} />
+                  <Icon name="minus" size={20} color={p.text} />
                 </Pressable>
                 <Pressable
                   onPress={() => nudgeComponent(i, 1)}
                   style={styles.componentStepBtn}
                   accessibilityLabel={`More ${component.name}`}
                 >
-                  <Ionicons name="add" size={20} color={p.text} />
+                  <Icon name="plus" size={20} color={p.text} />
                 </Pressable>
               </View>
             );
@@ -226,14 +236,14 @@ export function ConfirmFoodScreen({ route, navigation }: RootStackScreenProps<'C
           <SectionTitle>Portion</SectionTitle>
           <View style={styles.gramRow}>
             <Pressable onPress={() => nudge(-10)} style={styles.stepBtn} accessibilityLabel="Decrease grams">
-              <Ionicons name="remove" size={22} color={p.text} />
+              <Icon name="minus" size={22} color={p.text} />
             </Pressable>
             <View style={styles.gramDisplay}>
               <Text style={styles.gramValue}>{fmtInt(grams)} g</Text>
               <Text style={styles.gramServings}>{fmt(servings)}× {food.servingLabel}</Text>
             </View>
             <Pressable onPress={() => nudge(10)} style={styles.stepBtn} accessibilityLabel="Increase grams">
-              <Ionicons name="add" size={22} color={p.text} />
+              <Icon name="plus" size={22} color={p.text} />
             </Pressable>
           </View>
           <View style={styles.quickRow}>
@@ -274,7 +284,7 @@ export function ConfirmFoodScreen({ route, navigation }: RootStackScreenProps<'C
       <MicrosGrid nutrition={nutrition} />
       {estimate && (
         <Text style={styles.aiCaveat}>
-          Micronutrients are model estimates, not measured values. Macros are usually closer than micros.
+          Micronutrients are model estimates, not measured values. Macros are usually more accurate.
         </Text>
       )}
 
@@ -312,7 +322,7 @@ function Sub({ label, value, styles }: { label: string; value: string; styles: C
   );
 }
 
-function makeStyles(p: Palette) {
+function makeStyles(p: Palette, accent: string) {
   return StyleSheet.create({
     content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
     photo: { width: '100%', height: 200, borderRadius: radius.lg, backgroundColor: p.surfaceAlt },
@@ -371,9 +381,9 @@ function makeStyles(p: Palette) {
       flex: 1, paddingVertical: spacing.sm, borderRadius: radius.md, backgroundColor: p.surfaceAlt,
       alignItems: 'center',
     },
-    quickChipActive: { backgroundColor: p.green },
+    quickChipActive: { backgroundColor: accent },
     quickChipText: { color: p.textMuted, fontSize: font.size.md, fontFamily: font.family.uiSemibold },
-    quickChipTextActive: { color: p.black },
+    quickChipTextActive: { color: p.onAccent },
     calRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
     calValue: { color: p.text, fontSize: font.size.display, fontFamily: font.family.monoBold },
     calUnit: { color: p.textMuted, fontSize: font.size.lg },

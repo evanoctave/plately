@@ -7,26 +7,28 @@
 
 import { useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable, TextInput } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '../components/Icon';
 
 import { spacing, font, radius } from '../theme';
 import type { Palette } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
+import { useSettings } from '../state/useSettings';
 import { AI_PROVIDERS, MODEL_OPTIONS, PROVIDER_LABELS, type AiProvider } from '../ai/types';
 import type { AiKeyForm } from '../ai/useAiKeyForm';
 
 const KEY_HELP: Record<AiProvider, string> = {
   openai:
-    'Create a key at platform.openai.com. Needs billing set up — a ChatGPT Plus subscription does not include API access.',
+    'Create a key at platform.openai.com. Needs billing set up. A ChatGPT Plus subscription does not include API access.',
   gemini:
     'Create a key in Google AI Studio. The free tier includes vision models, so no billing is required.',
   anthropic:
-    'Create a key at console.anthropic.com. Needs prepaid credit — a Claude Pro subscription does not include API access.',
+    'Create a key at console.anthropic.com. Needs prepaid credit. A Claude Pro subscription does not include API access.',
 };
 
 export function AiKeyFields({ form }: { form: AiKeyForm }) {
   const p = useTheme();
-  const styles = useMemo(() => makeStyles(p), [p]);
+  const accent = useSettings((s) => s.accent);
+  const styles = useMemo(() => makeStyles(p, accent), [p, accent]);
 
   return (
     <View style={styles.wrap}>
@@ -77,7 +79,7 @@ export function AiKeyFields({ form }: { form: AiKeyForm }) {
               <Text style={styles.modelLabel}>{option.label}</Text>
               <Text style={styles.modelNote}>{option.note}</Text>
             </View>
-            {active && <Ionicons name="checkmark" size={20} color={p.green} />}
+            {active && <Icon name="check" size={20} color={accent} />}
           </Pressable>
         );
       })}
@@ -91,7 +93,7 @@ export function AiKeyFields({ form }: { form: AiKeyForm }) {
           <Text style={styles.modelLabel}>Other model</Text>
           <Text style={styles.modelNote}>Type any vision-capable model id.</Text>
         </View>
-        {form.customModel && <Ionicons name="checkmark" size={20} color={p.green} />}
+        {form.customModel && <Icon name="check" size={20} color={accent} />}
       </Pressable>
       {form.customModel && (
         <TextInput
@@ -114,7 +116,7 @@ export function AiKeyFields({ form }: { form: AiKeyForm }) {
   );
 }
 
-function makeStyles(p: Palette) {
+function makeStyles(p: Palette, accent: string) {
   return StyleSheet.create({
     wrap: { gap: spacing.sm },
     providerRow: { flexDirection: 'row', gap: spacing.sm },
@@ -125,9 +127,9 @@ function makeStyles(p: Palette) {
       backgroundColor: p.surfaceAlt,
       alignItems: 'center',
     },
-    chipActive: { backgroundColor: p.green },
+    chipActive: { backgroundColor: accent },
     chipText: { color: p.textMuted, fontSize: font.size.sm, fontFamily: font.family.uiSemibold },
-    chipTextActive: { color: p.black },
+    chipTextActive: { color: p.onAccent },
     label: { color: p.textMuted, fontSize: font.size.sm, fontFamily: font.family.uiSemibold },
     input: {
       color: p.text,
@@ -149,12 +151,12 @@ function makeStyles(p: Palette) {
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: 'transparent',
     },
-    modelRowActive: { borderColor: p.green },
+    modelRowActive: { borderColor: accent },
     modelText: { flex: 1 },
     modelLabel: { color: p.text, fontSize: font.size.md, fontFamily: font.family.uiSemibold },
     modelNote: { color: p.textFaint, fontSize: font.size.xs, marginTop: 2 },
     help: { color: p.textFaint, fontSize: font.size.xs, lineHeight: 16 },
     error: { color: p.red, fontSize: font.size.sm, lineHeight: 18 },
-    ok: { color: p.green, fontSize: font.size.sm, lineHeight: 18 },
+    ok: { color: accent, fontSize: font.size.sm, lineHeight: 18 },
   });
 }
