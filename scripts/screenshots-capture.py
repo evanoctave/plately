@@ -18,6 +18,7 @@ import uuid
 UDID, DATA, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 ONLY = set(sys.argv[4:])
 BUNDLE = 'com.evanoctave.plately'
+METRO_URL = os.environ.get('PLATELY_SCREENSHOT_METRO_URL', 'http://localhost:8081')
 AS_DIR = os.path.join(DATA, 'Library', 'Application Support', BUNDLE, 'RCTAsyncLocalStorage_V1')
 DB = os.path.join(DATA, 'Documents', 'SQLite', 'plately.db')
 TODAY = datetime.date.today()
@@ -77,12 +78,12 @@ def seed_db():
     db.close()
 
 
-def write_storage(dark, onboarding_complete, nav_state, plus=True):
+def write_storage(dark, onboarding_complete, nav_state):
     os.makedirs(AS_DIR, exist_ok=True)
     state = {
         'goals': {'calories': 2200, 'protein': 150, 'carbs': 240, 'fat': 70, 'water': 2500},
         'waterUnit': 'ml', 'weightUnit': 'lb', 'accent': '#16A34A', 'appIcon': 'default',
-        'plusActive': plus, 'darkMode': dark, 'onboardingComplete': onboarding_complete,
+        'darkMode': dark, 'onboardingComplete': onboarding_complete,
         'profile': {'sex': 'male', 'birthYear': 1996, 'heightCm': 180, 'weightKg': 78, 'targetWeightKg': 74, 'goalDirection': 'lose'},
         'account': {'provider': 'guest'},
         'reminders': {'enabled': False, 'meals': True, 'water': True, 'streak': True},
@@ -114,7 +115,6 @@ SHOTS = [
     ('03-history', False, True, nav(tabs(2))),
     ('04-day', False, True, nav(tabs(2), {'name': 'DayDetail', 'params': {'day': YESTERDAY}})),
     ('05-settings', False, True, nav(tabs(3))),
-    ('06-plus', False, True, nav(tabs(3), {'name': 'PlatelyPlus'})),
     ('07-achievements', False, True, nav(tabs(0), {'name': 'Achievements'})),
     ('08-onboarding', False, False, None),
     ('09-today-dark', True, True, nav(tabs(0))),
@@ -136,13 +136,14 @@ def main():
         sim('terminate', UDID, BUNDLE)
         write_storage(dark, done, state)
         time.sleep(1)
-        r = sim('launch', UDID, BUNDLE, '--initialUrl', 'http://localhost:8081')
-        if r.returncode != 0:
-            print('launch failed', r.stderr)
-            continue
+        r = sim(
+            'launch', UDID, BUNDLE, '--initialUrl', METRO_URL,
+            '-EXDevMenuIsOnboardingFinished', 'YES',
+        )
+        r.check_returncode()
         time.sleep(22)
         path = os.path.join(OUT, f'{name}.png')
-        sim('io', UDID, 'screenshot', path)
+        sim('io', UDID, 'screenshot', path).check_returncode()
         print('captured', path)
     sim('terminate', UDID, BUNDLE)
 

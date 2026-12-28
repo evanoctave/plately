@@ -29,15 +29,13 @@ import { useMotion } from '../theme/motion';
 import { useSettings } from '../state/useSettings';
 import { classifyImage, getModelStatus, loadModel, type Prediction } from '../ml/recognizer';
 import { analyzeMeal } from '../ai/analyze';
-import { AiError, PROVIDER_LABELS, type AiErrorCode } from '../ai/types';
+import { AiError, PROVIDER_LABELS, type AiErrorCode, type AiProvider } from '../ai/types';
 import { useAiProvider } from '../state/useAiProvider';
 import type { RootStackScreenProps } from '../navigation/types';
 
 const PHOTO_H = 260;
 
-// Only the codes the user can act on get a banner. Network blips and
-// unparseable replies fall back silently rather than interrupting the log.
-function bannerFor(code: AiErrorCode, provider: string): string | null {
+function bannerFor(code: AiErrorCode, provider: string): string {
   switch (code) {
     case 'invalid_key':
       return `${provider} rejected your API key. Check it in Settings.`;
@@ -46,7 +44,7 @@ function bannerFor(code: AiErrorCode, provider: string): string | null {
     case 'no_vision':
       return `That ${provider} model can't read images. Pick a vision model in Settings.`;
     default:
-      return null;
+      return `${provider} analysis was unavailable. Using the on-device model.`;
   }
 }
 
@@ -89,7 +87,11 @@ export function AnalyzeScreen({ route, navigation }: RootStackScreenProps<'Analy
   const providerLabel = provider ? PROVIDER_LABELS[provider] : '';
 
   const [loading, setLoading] = useState(true);
-  const [usingAi, setUsingAi] = useState(provider !== null);
+  const [usingAi, setUsingAi] = useState(false);
+  const [choice, setChoice] = useState<{ photoUri: string; provider: AiProvider; upload: boolean } | null>(null);
+  const choiceMatches = choice?.photoUri === photoUri && choice.provider === provider;
+  const awaitingConsent = provider !== null && !choiceMatches;
+  const approvedProvider = choiceMatches && choice.upload ? provider : null;
   const [predictions, setPredictions] = useState<Prediction[]>([]);
   const [modelMissing, setModelMissing] = useState(false);
   const [downloadPct, setDownloadPct] = useState<number | null>(null);
@@ -112,19 +114,23 @@ export function AnalyzeScreen({ route, navigation }: RootStackScreenProps<'Analy
   }, [runOnDevice]);
 
   useEffect(() => {
+    if (awaitingConsent) return;
     let active = true;
+    setLoading(true);
+    setUsingAi(approvedProvider !== null);
+    setBanner(null);
 
     void (async () => {
-      if (provider) {
+      if (approvedProvider) {
         try {
-          const estimate = await analyzeMeal(photoUri);
+          const estimate = await analyzeMeal(photoUri, approvedProvider);
           if (!active) return;
           navigation.replace('ConfirmFood', { aiEstimate: estimate, photoUri, source: 'photo' });
           return;
         } catch (error) {
           if (!active) return;
           const code = error instanceof AiError ? error.code : 'bad_response';
-          setBanner(bannerFor(code, PROVIDER_LABELS[provider]));
+          setBanner(bannerFor(code, PROVIDER_LABELS[approvedProvider]));
         }
       }
       if (!active) return;
@@ -135,9 +141,9 @@ export function AnalyzeScreen({ route, navigation }: RootStackScreenProps<'Analy
     return () => {
       active = false;
     };
-  }, [photoUri, provider, navigation, runOnDevice]);
+  }, [photoUri, approvedProvider, awaitingConsent, navigation, runOnDevice]);
 
-  const busy = loading || downloadPct !== null;
+  const busy = !awaitingConsent && (loading || downloadPct !== null);
   const enter = (i: number) => (m.reduced ? undefined : FadeInDown.delay(i * 60).duration(280));
 
   return (
@@ -154,7 +160,17 @@ export function AnalyzeScreen({ route, navigation }: RootStackScreenProps<'Analy
         </Animated.View>
       )}
 
-      {downloadPct !== null ? (
+      {awaitingConsent && provider ? (
+        <View style={s.notice}>
+          <Text style={s.noticeTitle}>Send this photo to {providerLabel}?</Text>
+          <Text style={s.statusMeta}>
+            {providerLabel} will receive this meal photo to estimate food, portions, and nutrition.
+            Its privacy terms and API charges may apply.
+          </Text>
+          <Button label={`Send to ${providerLabel}`} onPress={() => setChoice({ photoUri, provider, upload: true })} />
+          <Button label="Analyze on this device" variant="secondary" onPress={() => setChoice({ photoUri, provider, upload: false })} />
+        </View>
+      ) : downloadPct !== null ? (
         <View style={s.status}>
           <Text style={s.statusTitle}>Downloading the recognition model</Text>
           <View style={s.track}>

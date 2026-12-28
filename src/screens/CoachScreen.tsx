@@ -5,35 +5,12 @@ import { Icon } from '../components/Icon';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { spacing, font, radius, alpha } from '../theme';
-import { usePlus } from '../state/usePlus';
 import { useSettings } from '../state/useSettings';
 import { useDayLog } from '../state/useDiary';
 import { buildCoachTips, type CoachTone } from '../utils/coach';
 import { dayKey, prettyDay } from '../utils/date';
-import { PlusLock } from '../components/PlusLock';
-import type { RootStackScreenProps } from '../navigation/types';
 
-export function CoachScreen({ navigation }: RootStackScreenProps<'Coach'>) {
-  const { active } = usePlus();
-  if (!active) {
-    return (
-      <PlusLock
-        icon="lightbulb"
-        title="Smart Coach"
-        description="Daily, on-device guidance that reads your log and points out gaps and wins. No cloud, no account."
-        highlights={[
-          'Protein, hydration, sugar and balance tips',
-          'Updates as you log through the day',
-          'Runs entirely on your device',
-        ]}
-        onSeePlus={() => navigation.navigate('PlatelyPlus')}
-      />
-    );
-  }
-  return <Coach />;
-}
-
-function Coach() {
+export function CoachScreen() {
   const p = useTheme();
   const today = dayKey();
   const goals = useSettings((s) => s.goals);

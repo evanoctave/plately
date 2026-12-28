@@ -54,18 +54,12 @@ export function AiProviderScreen() {
   return (
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={styles.intro}>
-        Use your own AI account to analyze meal photos. It estimates the food, the portion, and
-        full nutrition. Usually far more accurate than the on-device model, and it handles
-        restaurant plates and mixed meals.
+        Connect an OpenAI, Google Gemini, or Anthropic API key to estimate food, portions, and
+        nutrition from meal photos. Your provider may charge for API use.
       </Text>
       <Text style={styles.intro}>
-        This needs an API key, which is separate from a Claude Pro or ChatGPT Plus subscription;
-        those do not include API access. Gemini has a free tier. OpenAI and Anthropic bill per
-        photo, typically well under a cent.
-      </Text>
-      <Text style={styles.intro}>
-        Your key stays on this device and is sent only to the provider you choose. Without a key,
-        the app keeps using the free on-device model.
+        Testing a key sends a short text request to the selected provider. EvoEat stores saved
+        keys on this device. You choose whether to send each meal photo or analyze it on your device.
       </Text>
 
       {saved && (
@@ -101,8 +95,8 @@ export function AiProviderScreen() {
       </Card>
 
       <Text style={styles.footnote}>
-        With a key saved, meal photos are sent to your chosen provider and handled under that
-        provider&apos;s terms, not ours. Nutrition values are model estimates, not lab measurements.
+        Photos you choose to send are handled under your provider&apos;s terms. Review the estimates
+        before logging your meal.
       </Text>
     </ScrollView>
   );

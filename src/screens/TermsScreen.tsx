@@ -38,16 +38,6 @@ export function TermsScreen(_props: RootStackScreenProps<'Terms'>) {
         </Body>
       </Section>
 
-      <Section title="EvoEat+ subscriptions" styles={styles}>
-        <Body styles={styles}>
-          EvoEat+ is an optional auto-renewing subscription that unlocks extra features. Payment is
-          charged to your Apple ID at confirmation of purchase. Subscriptions renew automatically
-          unless cancelled at least 24 hours before the end of the current period. Manage or cancel
-          anytime in your device Settings → Apple ID → Subscriptions. Prices are shown in the app
-          before purchase.
-        </Body>
-      </Section>
-
       <Section title="Acceptable use" styles={styles}>
         <Bullet styles={styles}>Do not misuse, disrupt, or attempt to reverse-engineer the app.</Bullet>
         <Bullet styles={styles}>Do not use EvoEat for any unlawful purpose.</Bullet>

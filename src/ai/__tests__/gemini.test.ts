@@ -26,7 +26,7 @@ function fail(status: number, body: string) {
 const req = {
   base64: 'BBBB',
   key: 'AIza-test',
-  model: 'gemini-2.0-flash',
+  model: 'gemini-3.5-flash-lite',
   signal: new AbortController().signal,
   strict: false,
 };
@@ -40,7 +40,7 @@ describe('gemini.analyze', () => {
 
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
     );
     expect((init.headers as Record<string, string>)['x-goog-api-key']).toBe('AIza-test');
   });
@@ -92,7 +92,7 @@ describe('gemini.analyze', () => {
     expect(e.foodName).toBe('Pho');
     expect(e.grams).toBe(500);
     expect(e.provider).toBe('gemini');
-    expect(e.model).toBe('gemini-2.0-flash');
+    expect(e.model).toBe('gemini-3.5-flash-lite');
   });
 
   it('appends the strict reminder on a retry', async () => {
@@ -125,7 +125,7 @@ describe('gemini.testKey', () => {
 
   it('sends a text-only request with a tiny output budget', async () => {
     const fetchMock = jest.spyOn(global, 'fetch' as never).mockResolvedValue(ok('hi') as never);
-    await gemini.testKey('AIza-test', 'gemini-2.0-flash');
+    await gemini.testKey('AIza-test', 'gemini-3.5-flash-lite');
 
     const body = JSON.parse(((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body) as string);
     expect(body.generationConfig.maxOutputTokens).toBe(1);
@@ -134,6 +134,6 @@ describe('gemini.testKey', () => {
 
   it('rejects with invalid_key on 400 with an API-key message', async () => {
     jest.spyOn(global, 'fetch' as never).mockResolvedValue(fail(403, 'API key not valid') as never);
-    await expect(gemini.testKey('bad', 'gemini-2.0-flash')).rejects.toMatchObject({ code: 'invalid_key' });
+    await expect(gemini.testKey('bad', 'gemini-3.5-flash-lite')).rejects.toMatchObject({ code: 'invalid_key' });
   });
 });

@@ -64,7 +64,7 @@ describe('initialKeyFormState', () => {
   });
 
   it('falls back to the provider default when only the provider is saved', () => {
-    expect(initialKeyFormState('gemini', null).model).toBe('gemini-2.0-flash');
+    expect(initialKeyFormState('gemini', null).model).toBe('gemini-3.5-flash-lite');
   });
 });
 
@@ -72,7 +72,7 @@ describe('keyFormReducer', () => {
   it('pickProvider resets the model, drops the key, and invalidates verification', () => {
     const next = keyFormReducer(VERIFIED, { type: 'pickProvider', provider: 'gemini' });
     expect(next.provider).toBe('gemini');
-    expect(next.model).toBe('gemini-2.0-flash');
+    expect(next.model).toBe('gemini-3.5-flash-lite');
     expect(next.apiKey).toBe('');
     expect(next.verified).toBe(false);
     expect(next.error).toBeNull();

@@ -19,7 +19,7 @@ import { spacing, font, radius, alpha } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
 import { useSettings } from '../state/useSettings';
 import { isPurchasesConfigured } from '../config/env';
-import { getCurrentOffering, purchasePackage, restorePurchases } from '../iap/purchases';
+import { getCurrentOffering, isPurchasesReady, purchasePackage, restorePurchases } from '../iap/purchases';
 import { subscriptionOptions } from '../iap/offering';
 import { showToast } from '../state/useToast';
 import type { RootStackScreenProps } from '../navigation/types';
@@ -56,20 +56,29 @@ export function PlatelyPlusScreen({ navigation }: RootStackScreenProps<'PlatelyP
 
   const [offering, setOffering] = useState<{ monthly: PurchasesPackage | null; annual: PurchasesPackage | null } | null>(null);
   const [loading, setLoading] = useState(configured);
+  const [offeringAttempt, setOfferingAttempt] = useState(0);
+  const [offeringError, setOfferingError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!configured) return;
     let active = true;
+    setLoading(true);
+    setOfferingError(null);
     void (async () => {
       try {
+        if (!isPurchasesReady()) {
+          if (active) setOfferingError('The App Store connection did not initialize.');
+          return;
+        }
         const current = await getCurrentOffering();
         const options = subscriptionOptions(current ? { monthly: current.monthly, annual: current.annual } : null);
-        if (!options) throw new Error('No subscription options are configured.');
-        if (active) setOffering(options);
+        if (!active) return;
+        setOffering(options);
+        if (!options) setOfferingError('The App Store returned no subscription options.');
       } catch {
-        // The price card already explains that options are unavailable.
+        if (active) setOfferingError('Could not load subscription options from the App Store.');
       } finally {
         if (active) setLoading(false);
       }
@@ -77,7 +86,7 @@ export function PlatelyPlusScreen({ navigation }: RootStackScreenProps<'PlatelyP
     return () => {
       active = false;
     };
-  }, [configured]);
+  }, [configured, offeringAttempt]);
 
   const buy = async (pkg: PurchasesPackage | null) => {
     if (!pkg) return;
@@ -197,9 +206,6 @@ export function PlatelyPlusScreen({ navigation }: RootStackScreenProps<'PlatelyP
                   style={styles.cta}
                 />
               )}
-              <Tap onPress={() => void restore()} disabled={busy} hitSlop={8} scaleTo={1} dimTo={0.6}>
-                <Text style={styles.restore}>Restore purchases</Text>
-              </Tap>
               <Text style={styles.fineprint}>
                 Auto-renews until cancelled. Photo recognition, custom foods, insights, and export stay free, always.
               </Text>
@@ -215,9 +221,19 @@ export function PlatelyPlusScreen({ navigation }: RootStackScreenProps<'PlatelyP
             </>
           ) : (
             <>
-              <Text style={styles.unavailable}>Subscription options are unavailable right now. Please try again later.</Text>
+              <Text style={styles.unavailable}>{offeringError ?? 'Subscriptions are unavailable in this build.'}</Text>
+              {configured && (
+                <Button label="Try again" variant="secondary" style={styles.cta}
+                  onPress={() => setOfferingAttempt((attempt) => attempt + 1)}
+                />
+              )}
               {__DEV__ && <Button label="Dev unlock (local)" variant="ghost" onPress={devUnlock} style={styles.cta} />}
             </>
+          )}
+          {configured && !plusActive && (
+            <Tap onPress={() => void restore()} disabled={busy} hitSlop={8} scaleTo={1} dimTo={0.6}>
+              <Text style={styles.restore}>Restore purchases</Text>
+            </Tap>
           )}
         </Card>
 

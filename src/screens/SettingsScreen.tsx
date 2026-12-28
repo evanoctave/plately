@@ -16,9 +16,8 @@ import { SectionTitle } from '../components/Card';
 import { ListGroup, ListRow } from '../components/ListRow';
 import { Switch } from '../components/Switch';
 import { Segmented } from '../components/Segmented';
-import { Tap } from '../components/Tap';
 import { Button } from '../components/Button';
-import { spacing, font, radius, alpha } from '../theme';
+import { spacing, font, radius } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
 import { useSettings } from '../state/useSettings';
 import { useDiaryRevision } from '../state/useDiary';
@@ -42,7 +41,7 @@ const GOAL_FIELDS: { key: keyof Goals; label: string; unit: string }[] = [
 
 export function SettingsScreen({ navigation }: TabScreenProps<'Settings'>) {
   const p = useTheme();
-  const { goals, setGoals, waterUnit, setWaterUnit, weightUnit, setWeightUnit, accent, plusActive } = useSettings();
+  const { goals, setGoals, waterUnit, setWaterUnit, weightUnit, setWeightUnit, accent } = useSettings();
   const reminders = useSettings((s) => s.reminders);
   const setReminders = useSettings((s) => s.setReminders);
   const { account, signedIn } = useAuth();
@@ -144,15 +143,6 @@ export function SettingsScreen({ navigation }: TabScreenProps<'Settings'>) {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <Text style={styles.title}>Settings</Text>
-          <Tap
-            onPress={() => navigation.navigate('PlatelyPlus')}
-            style={[styles.plusChip, { backgroundColor: plusActive ? alpha(accent, 0.14) : p.text }]}
-            accessibilityRole="button"
-            accessibilityLabel="EvoEat Plus"
-          >
-            <Icon name={plusActive ? 'check' : 'sparkle'} size={13} weight={plusActive ? 'bold' : 'fill'} color={plusActive ? accent : p.bg} />
-            <Text style={[styles.plusChipText, { color: plusActive ? accent : p.bg }]}>EvoEat+</Text>
-          </Tap>
         </View>
 
         <SectionTitle>Account</SectionTitle>
@@ -190,6 +180,14 @@ export function SettingsScreen({ navigation }: TabScreenProps<'Settings'>) {
           <ListRow icon="trophy" title="Achievements" onPress={() => navigation.navigate('Achievements')} />
           <ListRow icon="palette" title="Appearance" onPress={() => navigation.navigate('Appearance')} />
           <ListRow icon="scale" title="Weight tracking" onPress={() => navigation.navigate('Weight')} />
+        </ListGroup>
+
+        <SectionTitle>Planning & coaching</SectionTitle>
+        <ListGroup>
+          <ListRow icon="timer" title="Fasting timer" onPress={() => navigation.navigate('Fasting')} />
+          <ListRow icon="trend-up" title="Goal phases" onPress={() => navigation.navigate('GoalPhases')} />
+          <ListRow icon="lightbulb" title="Smart Coach" onPress={() => navigation.navigate('Coach')} />
+          <ListRow icon="calendar" title="Meal planner" onPress={() => navigation.navigate('MealPlanner')} />
         </ListGroup>
 
         <SectionTitle>Daily goals</SectionTitle>
@@ -344,16 +342,6 @@ function makeStyles(p: ReturnType<typeof useTheme>) {
     content: { padding: spacing.lg, paddingBottom: spacing.xxl * 2 },
     header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: spacing.sm },
     title: { color: p.text, fontSize: font.size.xxl, fontFamily: font.family.uiBold, letterSpacing: -0.8 },
-    plusChip: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-      paddingHorizontal: spacing.md,
-      height: 32,
-      borderRadius: radius.pill,
-    },
-    plusChipText: { fontSize: font.size.sm, fontFamily: font.family.uiSemibold },
-
     goalRow: {
       flexDirection: 'row',
       alignItems: 'center',

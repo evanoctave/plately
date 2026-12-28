@@ -20,9 +20,25 @@ export const PROVIDER_LABELS: Record<AiProvider, string> = {
 // Cheapest vision-capable model in each family. User-overridable in settings.
 export const DEFAULT_MODELS: Record<AiProvider, string> = {
   openai: 'gpt-4o-mini',
-  gemini: 'gemini-2.0-flash',
+  gemini: 'gemini-3.5-flash-lite',
   anthropic: 'claude-haiku-4-5-20251001',
 };
+
+const LEGACY_GEMINI_MODELS = new Set([
+  'gemini-2.0-flash',
+  'gemini-2.0-flash-001',
+  'gemini-2.0-flash-lite',
+  'gemini-2.0-flash-lite-001',
+  'gemini-2.5-flash',
+]);
+
+export function resolveAiModel(provider: AiProvider, model: string | null): string {
+  const id = model?.trim();
+  if (!id || (provider === 'gemini' && LEGACY_GEMINI_MODELS.has(id))) {
+    return DEFAULT_MODELS[provider];
+  }
+  return id;
+}
 
 export interface ModelOption {
   id: string;
@@ -43,9 +59,7 @@ export const MODEL_OPTIONS: Record<AiProvider, ModelOption[]> = {
     { id: 'gpt-4o', label: 'GPT-4o', note: 'Best portion estimates. ~15x the cost.' },
   ],
   gemini: [
-    { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash', note: 'Free tier. Good default.' },
-    { id: 'gemini-2.0-flash-lite', label: 'Gemini 2.0 Flash-Lite', note: 'Fastest and cheapest.' },
-    { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', note: 'Newer, better at mixed meals.' },
+    { id: DEFAULT_MODELS.gemini, label: 'Gemini 3.5 Flash-Lite', note: 'Fast vision analysis.' },
   ],
   anthropic: [
     { id: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5', note: 'Cheapest. Fine for most plates.' },

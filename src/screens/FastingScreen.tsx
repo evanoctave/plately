@@ -9,11 +9,9 @@ import { format } from 'date-fns';
 
 import { Card, SectionTitle } from '../components/Card';
 import { Button } from '../components/Button';
-import { PlusLock } from '../components/PlusLock';
 import { spacing, font, radius, alpha } from '../theme';
 import { Tap } from '../components/Tap';
 import { useSettings } from '../state/useSettings';
-import { usePlus } from '../state/usePlus';
 import { useFastingData } from '../state/useFasting';
 import {
   FAST_PROTOCOLS,
@@ -24,32 +22,11 @@ import {
   formatHoursLabel,
 } from '../utils/fasting';
 import type { FastSession } from '../db/fasting';
-import type { RootStackScreenProps } from '../navigation/types';
 
 const RING_SIZE = 240;
 const STROKE = 16;
 
-export function FastingScreen({ navigation }: RootStackScreenProps<'Fasting'>) {
-  const { active } = usePlus();
-  if (!active) {
-    return (
-      <PlusLock
-        icon="timer"
-        title="Fasting timer"
-        description="Track your intermittent fasting windows with a live countdown, protocols and streaks, all on your device."
-        highlights={[
-          '16:8, 18:6, 20:4, OMAD or a custom window',
-          'Live countdown while you fast',
-          'Fasting streaks and history',
-        ]}
-        onSeePlus={() => navigation.navigate('PlatelyPlus')}
-      />
-    );
-  }
-  return <FastingTimer />;
-}
-
-function FastingTimer() {
+export function FastingScreen() {
   const p = useTheme();
   const accent = useSettings((s) => s.accent);
   const { active, recent, start, stop, remove } = useFastingData();

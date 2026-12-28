@@ -1,11 +1,11 @@
 import { cameraPermissionAction } from '../cameraRequest';
 
 describe('cameraPermissionAction', () => {
-  it('continues to the system prompt while iOS can still ask', () => {
-    expect(cameraPermissionAction(true)).toEqual({ kind: 'request', label: 'Continue' });
+  it('allows a retry when another native request is available', () => {
+    expect(cameraPermissionAction(true)).toBe('Try again');
   });
 
-  it('sends a previously denied user to Settings instead of re-requesting', () => {
-    expect(cameraPermissionAction(false)).toEqual({ kind: 'settings', label: 'Open Settings' });
+  it('sends users to Settings when the system cannot ask again', () => {
+    expect(cameraPermissionAction(false)).toBe('Open Settings');
   });
 });

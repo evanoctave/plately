@@ -20,12 +20,12 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.evanoctave.plately",
-      "buildNumber": "3",
+      "buildNumber": "6",
       "config": {
         "usesNonExemptEncryption": false
       },
       "infoPlist": {
-        "NSCameraUsageDescription": "EvoEat uses the camera so you can photograph your meals and estimate their nutrition on your device.",
+        "NSCameraUsageDescription": "EvoEat uses the camera to photograph meals for nutrition estimates and to scan product barcodes.",
         "NSPhotoLibraryUsageDescription": "EvoEat lets you pick a meal photo from your library to estimate its nutrition.",
         "NSPhotoLibraryAddUsageDescription": "EvoEat can save a meal photo you capture to your photo library.",
         "ITSAppUsesNonExemptEncryption": false
@@ -59,7 +59,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "EvoEat uses the camera so you can photograph your meals and estimate their nutrition on your device."
+          "cameraPermission": "EvoEat uses the camera to photograph meals for nutrition estimates and to scan product barcodes."
         }
       ],
       [

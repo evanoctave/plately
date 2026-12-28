@@ -27,9 +27,13 @@ function applyCustomerInfo(info: CustomerInfo): void {
 /** Configure RevenueCat once at startup. Safe to call when unconfigured. */
 export function configurePurchases(): void {
   if (configured || !isPurchasesConfigured() || Platform.OS !== 'ios') return;
-  configured = true;
   Purchases.setLogLevel(__DEV__ ? LOG_LEVEL.DEBUG : LOG_LEVEL.ERROR);
-  Purchases.configure({ apiKey: env.revenueCatIosKey as string });
+  try {
+    Purchases.configure({ apiKey: env.revenueCatIosKey as string });
+  } catch {
+    return;
+  }
+  configured = true;
   Purchases.addCustomerInfoUpdateListener(applyCustomerInfo);
   // Pull the current entitlement state on launch so a returning subscriber is
   // unlocked without having to restore manually.

@@ -53,18 +53,24 @@ describe('analyzeMeal', () => {
 
   it('throws no_key when no provider is configured', async () => {
     useAiProvider.setState({ provider: null, model: null, keyVerifiedAt: null });
-    await expect(analyzeMeal('file:///photo.jpg')).rejects.toMatchObject({ code: 'no_key' });
+    await expect(analyzeMeal('file:///photo.jpg', 'openai')).rejects.toMatchObject({ code: 'no_key' });
     expect(mockAnalyze).not.toHaveBeenCalled();
+  });
+
+  it('does not fetch a key or encode a photo when the configured provider differs from the approved provider', async () => {
+    await expect(analyzeMeal('file:///photo.jpg', 'gemini')).rejects.toMatchObject({ code: 'no_key' });
+    expect(mockGetKey).not.toHaveBeenCalled();
+    expect(mockManipulate).not.toHaveBeenCalled();
   });
 
   it('throws no_key when the keychain has no key for the provider', async () => {
     mockGetKey.mockResolvedValue(null);
-    await expect(analyzeMeal('file:///photo.jpg')).rejects.toMatchObject({ code: 'no_key' });
+    await expect(analyzeMeal('file:///photo.jpg', 'openai')).rejects.toMatchObject({ code: 'no_key' });
   });
 
   it('encodes the photo before dispatching', async () => {
     mockAnalyze.mockResolvedValue(ESTIMATE);
-    await analyzeMeal('file:///photo.jpg');
+    await analyzeMeal('file:///photo.jpg', 'openai');
 
     expect(mockManipulate).toHaveBeenCalledWith(
       'file:///photo.jpg',
@@ -78,13 +84,13 @@ describe('analyzeMeal', () => {
 
   it('deletes the temp resized file', async () => {
     mockAnalyze.mockResolvedValue(ESTIMATE);
-    await analyzeMeal('file:///photo.jpg');
+    await analyzeMeal('file:///photo.jpg', 'openai');
     expect(mockDelete).toHaveBeenCalledWith('file:///tmp/resized.jpg', { idempotent: true });
   });
 
   it('returns the estimate on success', async () => {
     mockAnalyze.mockResolvedValue(ESTIMATE);
-    await expect(analyzeMeal('file:///photo.jpg')).resolves.toEqual(ESTIMATE);
+    await expect(analyzeMeal('file:///photo.jpg', 'openai')).resolves.toEqual(ESTIMATE);
   });
 
   it('retries once with strict mode after a bad_response', async () => {
@@ -92,7 +98,7 @@ describe('analyzeMeal', () => {
       .mockRejectedValueOnce(new AiError('bad_response'))
       .mockResolvedValueOnce(ESTIMATE);
 
-    await expect(analyzeMeal('file:///photo.jpg')).resolves.toEqual(ESTIMATE);
+    await expect(analyzeMeal('file:///photo.jpg', 'openai')).resolves.toEqual(ESTIMATE);
     expect(mockAnalyze).toHaveBeenCalledTimes(2);
     expect(mockAnalyze).toHaveBeenNthCalledWith(1, expect.objectContaining({ strict: false }));
     expect(mockAnalyze).toHaveBeenNthCalledWith(2, expect.objectContaining({ strict: true }));
@@ -100,29 +106,29 @@ describe('analyzeMeal', () => {
 
   it('gives up after one retry', async () => {
     mockAnalyze.mockRejectedValue(new AiError('bad_response'));
-    await expect(analyzeMeal('file:///photo.jpg')).rejects.toMatchObject({ code: 'bad_response' });
+    await expect(analyzeMeal('file:///photo.jpg', 'openai')).rejects.toMatchObject({ code: 'bad_response' });
     expect(mockAnalyze).toHaveBeenCalledTimes(2);
   });
 
   it('does not retry an invalid key', async () => {
     mockAnalyze.mockRejectedValue(new AiError('invalid_key'));
-    await expect(analyzeMeal('file:///photo.jpg')).rejects.toMatchObject({ code: 'invalid_key' });
+    await expect(analyzeMeal('file:///photo.jpg', 'openai')).rejects.toMatchObject({ code: 'invalid_key' });
     expect(mockAnalyze).toHaveBeenCalledTimes(1);
   });
 
   it('does not retry an exhausted quota', async () => {
     mockAnalyze.mockRejectedValue(new AiError('quota'));
-    await expect(analyzeMeal('file:///photo.jpg')).rejects.toMatchObject({ code: 'quota' });
+    await expect(analyzeMeal('file:///photo.jpg', 'openai')).rejects.toMatchObject({ code: 'quota' });
     expect(mockAnalyze).toHaveBeenCalledTimes(1);
   });
 
   it('maps an encoding failure to bad_response', async () => {
     mockManipulate.mockResolvedValue({ ...RESIZED, base64: undefined });
-    await expect(analyzeMeal('file:///photo.jpg')).rejects.toMatchObject({ code: 'bad_response' });
+    await expect(analyzeMeal('file:///photo.jpg', 'openai')).rejects.toMatchObject({ code: 'bad_response' });
   });
 
   it('wraps an unexpected throw as bad_response rather than leaking it', async () => {
     mockAnalyze.mockRejectedValue(new Error('kaboom'));
-    await expect(analyzeMeal('file:///photo.jpg')).rejects.toBeInstanceOf(AiError);
+    await expect(analyzeMeal('file:///photo.jpg', 'openai')).rejects.toBeInstanceOf(AiError);
   });
 });

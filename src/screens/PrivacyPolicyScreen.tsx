@@ -7,7 +7,7 @@ import { useTheme } from '../theme/ThemeContext';
 import type { RootStackScreenProps } from '../navigation/types';
 
 const SUPPORT_EMAIL = 'evanoctav3@gmail.com';
-const LAST_UPDATED = '2026-05-31';
+const LAST_UPDATED = '2026-12-27';
 
 // Bundled in-app so the policy is always available — independent of repo
 // visibility or network. Mirrors docs/PRIVACY_POLICY.md.
@@ -18,60 +18,47 @@ export function PrivacyPolicyScreen(_props: RootStackScreenProps<'PrivacyPolicy'
     <ScrollView contentContainerStyle={styles.content}>
       <Text style={styles.updated}>Last updated: {LAST_UPDATED}</Text>
       <Text style={styles.lead}>
-        EvoEat is private by default. This explains, in plain language, what the app does and does
-        not do with your information.
+        You can use EvoEat as a guest. This policy explains what stays on your device and what the
+        services you use receive.
       </Text>
 
-      <Section title="The short version" styles={styles}>
-        <Bullet styles={styles}>We do not collect, transmit, or sell any personal data.</Bullet>
-        <Bullet styles={styles}>
-          Your photos stay on your device unless you turn on AI analysis. Recognition runs
-          on-device by default; if you add your own AI provider key, the photo goes to that
-          provider and nowhere else.
-        </Bullet>
-        <Bullet styles={styles}>Your food diary is stored only on your device. No account, no cloud sync.</Bullet>
-        <Bullet styles={styles}>
-          The app makes network requests in only two cases, and neither sends personal data: a
-          one-time download of the open-source recognition model, and barcode lookups you initiate
-          (which send only the scanned number to Open Food Facts).
-        </Bullet>
-      </Section>
-
-      <Section title="Camera & photo library" styles={styles}>
+      <Section title="Photos and AI analysis" styles={styles}>
         <Body styles={styles}>
-          EvoEat requests camera access so you can photograph meals, and optionally photo-library
-          access so you can analyze an existing photo. Images are processed on your device and stored
-          locally only if you save the diary entry. We never upload them to our servers.
+          EvoEat uses the camera or photo library to analyze meals. On-device analysis keeps the
+          photo local. A model download may contact GitHub when the model is unavailable locally.
         </Body>
         <Body styles={styles}>
-          If you add your own AI provider API key in Settings, the photo you analyze is sent
-          from this device to the provider you chose, using your key and your account, and is
-          handled under that provider&apos;s terms. We never receive the photo or the key. Your
-          key is stored in the iOS Keychain, never shown again after you save it, and deleted
-          when you remove it or sign out.
+          Connecting an OpenAI, Google Gemini, or Anthropic API key lets you send a meal photo
+          to that provider for nutrition estimates. EvoEat asks before each upload and sends the
+          photo directly to the named provider. The provider handles it under its own terms and
+          privacy policy. Testing a key sends a short text request and the key to that provider.
+          Saved keys are stored on your device. You can remove them in Settings.
         </Body>
       </Section>
 
-      <Section title="No tracking, no analytics, no ads" styles={styles}>
+      <Section title="Accounts and diary sync" styles={styles}>
         <Body styles={styles}>
-          EvoEat contains no third-party analytics SDKs, no advertising SDKs, and no tracking
-          technologies. It does not use the Advertising Identifier (IDFA) and performs no App
-          Tracking Transparency–covered tracking.
+          Supabase processes account identifiers and email addresses when you sign in. When cloud
+          sync is active, Supabase stores diary data linked to your account, including food logs,
+          weights, custom foods, favorites, fasting records, meal plans, and goal phases. Sync may
+          include a local photo path. The photo file stays on your device.
         </Body>
       </Section>
 
-      <Section title="Data deletion" styles={styles}>
+      <Section title="Barcode lookups" styles={styles}>
         <Body styles={styles}>
-          You are always in control. Settings → Erase all data permanently deletes every diary entry
-          from your device. Deleting the app removes all locally stored data, including cached photos
-          and the downloaded model.
+          Barcode lookups send the scanned number to Open Food Facts. EvoEat does not sell
+          personal information or use it for
+          advertising or cross-app tracking.
         </Body>
       </Section>
 
-      <Section title="Children's privacy" styles={styles}>
+      <Section title="Retention and deletion" styles={styles}>
         <Body styles={styles}>
-          EvoEat does not knowingly collect personal information from anyone, including children
-          under 13.
+          Account and synced data are kept to provide your account and restore your diary. Sign out
+          to stop sync. Use Settings → Delete account to remove your account and its synced data,
+          or Settings → Erase all data on this device to clear local diary data. For data held by
+          your AI provider, use that provider’s privacy controls.
         </Body>
       </Section>
 
@@ -110,15 +97,6 @@ function Body({ children, styles }: { children: React.ReactNode; styles: ReturnT
   return <Text style={styles.body}>{children}</Text>;
 }
 
-function Bullet({ children, styles }: { children: React.ReactNode; styles: ReturnType<typeof makeStyles> }) {
-  return (
-    <View style={styles.bulletRow}>
-      <View style={styles.dot} />
-      <Text style={styles.bulletText}>{children}</Text>
-    </View>
-  );
-}
-
 function makeStyles(p: ReturnType<typeof useTheme>) {
   return StyleSheet.create({
     content: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.lg },
@@ -127,7 +105,6 @@ function makeStyles(p: ReturnType<typeof useTheme>) {
     section: { gap: spacing.sm },
     heading: { color: p.text, fontSize: font.size.lg, fontFamily: font.family.uiBold },
     body: { color: p.textMuted, fontSize: font.size.md, lineHeight: 21 },
-    bulletRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
     dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: p.accent, marginTop: 7 },
     bulletText: { flex: 1, color: p.textMuted, fontSize: font.size.md, lineHeight: 21 },
     contactRow: {

@@ -17,7 +17,7 @@ import { gemini } from './providers/gemini';
 import { openai } from './providers/openai';
 import {
   AiError,
-  DEFAULT_MODELS,
+  resolveAiModel,
   type AiEstimate,
   type AiProvider,
   type ProviderAdapter,
@@ -66,9 +66,9 @@ function asAiError(error: unknown): AiError {
  * Analyzes a meal photo with the user's configured provider.
  * Throws `AiError`; callers fall back to the on-device classifier.
  */
-export async function analyzeMeal(photoUri: string): Promise<AiEstimate> {
+export async function analyzeMeal(photoUri: string, approvedProvider: AiProvider): Promise<AiEstimate> {
   const { provider, model } = useAiProvider.getState();
-  if (!provider) throw new AiError('no_key', 'No AI provider configured');
+  if (provider !== approvedProvider) throw new AiError('no_key', 'The approved provider is no longer configured');
 
   const key = await getKey(provider);
   if (!key) throw new AiError('no_key', 'No API key saved for this provider');
@@ -78,7 +78,7 @@ export async function analyzeMeal(photoUri: string): Promise<AiEstimate> {
   });
 
   const adapter = adapterFor(provider);
-  const resolvedModel = model ?? DEFAULT_MODELS[provider];
+  const resolvedModel = resolveAiModel(provider, model);
 
   const attempt = async (strict: boolean): Promise<AiEstimate> => {
     const controller = new AbortController();

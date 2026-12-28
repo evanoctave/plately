@@ -24,7 +24,6 @@ module.exports = ({ config }) => {
       ...config.extra,
       supabaseUrl: process.env.SUPABASE_URL ?? null,
       supabaseAnonKey: process.env.SUPABASE_ANON_KEY ?? null,
-      revenueCatIosKey: process.env.REVENUECAT_IOS_KEY ?? null,
     },
   };
 };

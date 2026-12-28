@@ -10,11 +10,9 @@ import * as Haptics from 'expo-haptics';
 import { Card, SectionTitle } from '../components/Card';
 import { Button } from '../components/Button';
 import { MacroBars } from '../components/MacroBars';
-import { PlusLock } from '../components/PlusLock';
 import { EmptyState } from '../components/EmptyState';
 import { Tap } from '../components/Tap';
 import { spacing, font, radius } from '../theme';
-import { usePlus } from '../state/usePlus';
 import { useSettings } from '../state/useSettings';
 import { logEntry } from '../state/useDiary';
 import {
@@ -29,31 +27,10 @@ import { nutritionForGrams, sumNutrition } from '../utils/nutrition';
 import { ZERO_NUTRITION } from '../data/nutrients';
 import { dayKey } from '../utils/date';
 import { fmtInt } from '../utils/format';
-import type { RootStackScreenProps } from '../navigation/types';
 
 const DAY_COUNT = 7;
 
-export function MealPlannerScreen({ navigation }: RootStackScreenProps<'MealPlanner'>) {
-  const { active } = usePlus();
-  if (!active) {
-    return (
-      <PlusLock
-        icon="calendar"
-        title="Meal planner"
-        description="Plan meals for the days ahead, preview the nutrition before you eat, then log the whole day in one tap."
-        highlights={[
-          'Plan up to a week in advance',
-          'See projected calories and macros',
-          'Log a planned day to your diary instantly',
-        ]}
-        onSeePlus={() => navigation.navigate('PlatelyPlus')}
-      />
-    );
-  }
-  return <MealPlanner />;
-}
-
-function MealPlanner() {
+export function MealPlannerScreen() {
   const p = useTheme();
   const accent = useSettings((s) => s.accent);
   const goals = useSettings((s) => s.goals);

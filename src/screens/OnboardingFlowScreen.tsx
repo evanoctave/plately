@@ -438,7 +438,7 @@ export function OnboardingFlowScreen({ navigation }: RootStackScreenProps<'Onboa
           {stepId === 'ai' && (
             <Question
               title="Want sharper photo analysis?"
-              subtitle="Connect an AI account you already have and EvoEat reads the food, the portion, and full nutrition straight off a photo. Your key stays on this device and is sent only to the provider you pick. Skip this and analysis runs free on your device."
+              subtitle="Connect an AI provider to estimate food, portions, and nutrition. Testing the key sends a short text request to that provider. For each meal photo, you choose whether to send it or analyze it on your device."
               styles={styles}
             >
               <AiKeyFields form={aiForm} />
@@ -469,7 +469,7 @@ export function OnboardingFlowScreen({ navigation }: RootStackScreenProps<'Onboa
                 onPress={() => void (aiForm.verified ? saveAiKeyThenNext() : aiForm.test())}
               />
               <Button
-                label="Skip, use the free on-device model"
+                label="Skip and use on-device analysis"
                 variant="secondary"
                 onPress={skipAiKey}
               />

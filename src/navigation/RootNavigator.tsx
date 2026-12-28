@@ -61,7 +61,6 @@ import { TermsScreen } from '../screens/TermsScreen';
 import { AchievementsScreen } from '../screens/AchievementsScreen';
 import { RecipeBuilderScreen } from '../screens/RecipeBuilderScreen';
 import { AppearanceScreen } from '../screens/AppearanceScreen';
-import { PlatelyPlusScreen } from '../screens/PlatelyPlusScreen';
 import { FastingScreen } from '../screens/FastingScreen';
 import { GoalPhasesScreen } from '../screens/GoalPhasesScreen';
 import { CoachScreen } from '../screens/CoachScreen';
@@ -261,7 +260,6 @@ export function RootNavigator({ initialState }: { initialState?: InitialState })
         <Stack.Screen name="Achievements" component={AchievementsScreen} options={{ title: 'Achievements' }} />
         <Stack.Screen name="RecipeBuilder" component={RecipeBuilderScreen} options={{ title: 'New recipe' }} />
         <Stack.Screen name="Appearance" component={AppearanceScreen} options={{ title: 'Appearance' }} />
-        <Stack.Screen name="PlatelyPlus" component={PlatelyPlusScreen} options={{ title: 'EvoEat+' }} />
         <Stack.Screen name="Weight" component={WeightScreen} options={{ title: 'Weight' }} />
         <Stack.Screen name="Fasting" component={FastingScreen} options={{ title: 'Fasting' }} />
         <Stack.Screen name="GoalPhases" component={GoalPhasesScreen} options={{ title: 'Goal phases' }} />

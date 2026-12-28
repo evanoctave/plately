@@ -9,7 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-import { DEFAULT_MODELS, type AiProvider } from '../ai/types';
+import { resolveAiModel, type AiProvider } from '../ai/types';
 
 type AiProviderState = {
   provider: AiProvider | null;
@@ -30,7 +30,7 @@ export const useAiProvider = create<AiProviderState>()(
       setConfigured: (provider, model) =>
         set({
           provider,
-          model: model.trim() || DEFAULT_MODELS[provider],
+          model: resolveAiModel(provider, model),
           keyVerifiedAt: Date.now(),
         }),
       clear: () => set({ provider: null, model: null, keyVerifiedAt: null }),
@@ -38,6 +38,13 @@ export const useAiProvider = create<AiProviderState>()(
     {
       name: 'evoeat.ai.provider',
       storage: createJSONStorage(() => AsyncStorage),
+      version: 1,
+      migrate: (persisted) => {
+        const saved = persisted as Pick<AiProviderState, 'provider' | 'model' | 'keyVerifiedAt'> | undefined;
+        if (!saved?.provider) return saved;
+        const model = resolveAiModel(saved.provider, saved.model);
+        return { ...saved, model, keyVerifiedAt: model === saved.model ? saved.keyVerifiedAt : null };
+      },
       partialize: (s) => ({ provider: s.provider, model: s.model, keyVerifiedAt: s.keyVerifiedAt }),
     },
   ),

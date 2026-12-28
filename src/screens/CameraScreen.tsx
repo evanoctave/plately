@@ -6,9 +6,9 @@
 // bare alert, and routes to Settings when the OS won't ask again.
 
 import { useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Linking } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
-import { CameraView, useCameraPermissions } from 'expo-camera';
+import { CameraView } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
 import { Icon } from '../components/Icon';
@@ -16,7 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '../components/Button';
 import { Tap } from '../components/Tap';
-import { cameraPermissionAction } from '../permissions/cameraRequest';
+import { useCameraRequest } from '../permissions/useCameraRequest';
 import { spacing, font, radius } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
 import { useMotion } from '../theme/motion';
@@ -118,7 +118,7 @@ export function CameraScreen({ navigation }: RootStackScreenProps<'Camera'>) {
   const p = useTheme();
   const m = useMotion();
   const permStyles = useMemo(() => makePermStyles(p), [p]);
-  const [permission, requestPermission] = useCameraPermissions();
+  const { pending: permissionPending, granted, actionLabel, act } = useCameraRequest();
   const [facing, setFacing] = useState<'back' | 'front'>('back');
   const [busy, setBusy] = useState(false);
   const cameraRef = useRef<CameraView>(null);
@@ -151,37 +151,21 @@ export function CameraScreen({ navigation }: RootStackScreenProps<'Camera'>) {
     if (!result.canceled && result.assets[0]?.uri) goAnalyze(result.assets[0].uri);
   };
 
-  if (!permission) {
-    return <View style={permStyles.blank} />;
-  }
+  if (permissionPending) return <View style={permStyles.blank} />;
 
-  if (!permission.granted) {
-    const permissionAction = cameraPermissionAction(permission.canAskAgain);
-    const continueToCamera = () => {
-      if (permissionAction.kind === 'settings') {
-        void Linking.openSettings();
-        return;
-      }
-      void requestPermission();
-    };
-
+  if (!granted) {
     return (
       <SafeAreaView style={permStyles.permission}>
         <View style={permStyles.permBody}>
           <View style={permStyles.permIcon}>
             <Icon name="camera" size={32} color={p.textMuted} />
           </View>
-          <Text style={permStyles.permTitle}>Camera access</Text>
-          <Text style={permStyles.permText}>
-            {permissionAction.kind === 'settings'
-              ? 'Camera access is off for EvoEat. Turn it on in Settings to photograph a meal.'
-              : 'EvoEat uses the camera to photograph meals and estimate their nutrition on this device.'}
-          </Text>
+          <Text style={permStyles.permTitle}>Camera access unavailable</Text>
+          <Text style={permStyles.permText}>Camera access is needed to photograph a meal.</Text>
         </View>
         <View style={permStyles.permFooter}>
-          <Button label={permissionAction.label} onPress={continueToCamera} />
-          <Button label="Choose from library instead" variant="ghost" onPress={() => void pickFromLibrary()} />
-          <Button label="Not now" variant="ghost" onPress={() => navigation.goBack()} />
+          <Button label={actionLabel} onPress={act} />
+          <Button label="Go back" variant="ghost" onPress={() => navigation.goBack()} />
         </View>
       </SafeAreaView>
     );

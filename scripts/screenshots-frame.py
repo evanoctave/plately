@@ -23,7 +23,7 @@ DARK_MUTED = (155, 155, 146)
 # name, headline, subline, dark
 PLAN = [
     ('01-today', 'Your whole day,\nat a glance', 'Calories, macros, water. One screen.', False),
-    ('08-onboarding', 'Photo-first.\nPhone-only.', 'Recognition runs on your device.', False),
+    ('08-onboarding', 'Log meals\nfrom photos', 'Check the estimate before you log.', False),
     ('02-insights', 'Two weeks\nof trends', 'See the pattern, not just the number.', False),
     ('03-history', 'Every day\nyou logged', 'Tap any day to see what you ate.', False),
     ('04-day', 'Drill into\nany day', 'Macros, water, and eight micronutrients.', False),
@@ -31,7 +31,7 @@ PLAN = [
     ('09-today-dark', 'Easy on\nthe eyes', 'Dark mode, same precision.', True),
     ('11-appearance-dark', 'Make it\nyours', 'Eight accents. Your pick everywhere.', True),
     ('05-settings', 'Goals you\ncontrol', 'Set them by hand or from your body metrics.', False),
-    ('10-insights-dark', 'Trends,\nafter dark', 'Everything stays on your phone.', True),
+    ('10-insights-dark', 'Trends,\nafter dark', 'Review calories, protein, and water.', True),
 ]
 
 

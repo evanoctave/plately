@@ -3,7 +3,6 @@
 // =============================================================================
 // Kicks off the cross-cutting services that don't belong to any one screen:
 //   - the Supabase auth listener (mirrors session → settings, drives sync),
-//   - RevenueCat configuration (entitlement → plusActive),
 //   - the local reminder schedule (re-applied from saved prefs),
 //   - a foreground hook that runs sync when the app returns to the front.
 //
@@ -14,13 +13,11 @@
 import { AppState, type AppStateStatus } from 'react-native';
 
 import { initAuthListener } from './auth/useAuth';
-import { configurePurchases } from './iap/purchases';
 import { applyReminderSchedule } from './notifications/notifications';
 import { useSettings } from './state/useSettings';
 
 export function bootstrapServices(): () => void {
   initAuthListener();
-  void configurePurchases();
   void applyReminderSchedule(useSettings.getState().reminders).catch(() => undefined);
 
   // Returning to the foreground is a good moment to reconcile with the cloud.

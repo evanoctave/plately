@@ -6,16 +6,16 @@
 // rescan or a custom food.
 
 import { useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, Linking } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import Animated, { FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated';
-import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
+import { CameraView, type BarcodeScanningResult } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
 import { Icon } from '../components/Icon';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '../components/Button';
 import { Tap } from '../components/Tap';
-import { cameraPermissionAction } from '../permissions/cameraRequest';
+import { useCameraRequest } from '../permissions/useCameraRequest';
 import { spacing, font, radius } from '../theme';
 import type { Palette } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
@@ -34,7 +34,7 @@ export function BarcodeScanScreen({ navigation }: RootStackScreenProps<'BarcodeS
   const p = useTheme();
   const m = useMotion();
   const styles = useMemo(() => makeStyles(p), [p]);
-  const [permission, requestPermission] = useCameraPermissions();
+  const { pending: permissionPending, granted, actionLabel, act } = useCameraRequest();
   const [phase, setPhase] = useState<Phase>('scanning');
   const [lastCode, setLastCode] = useState<string | null>(null);
   const busy = useRef(false);
@@ -71,36 +71,21 @@ export function BarcodeScanScreen({ navigation }: RootStackScreenProps<'BarcodeS
     setPhase('scanning');
   };
 
-  if (!permission) {
-    return <View style={styles.blank} />;
-  }
+  if (permissionPending) return <View style={styles.blank} />;
 
-  if (!permission.granted) {
-    const permissionAction = cameraPermissionAction(permission.canAskAgain);
-    const continueToScanner = () => {
-      if (permissionAction.kind === 'settings') {
-        void Linking.openSettings();
-        return;
-      }
-      void requestPermission();
-    };
-
+  if (!granted) {
     return (
       <SafeAreaView style={styles.permission}>
         <View style={styles.permBody}>
           <View style={styles.permIcon}>
             <Icon name="barcode" size={32} color={p.textMuted} />
           </View>
-          <Text style={styles.permTitle}>Camera access</Text>
-          <Text style={styles.permText}>
-            {permissionAction.kind === 'settings'
-              ? 'Camera access is off for EvoEat. Turn it on in Settings to scan a barcode.'
-              : 'EvoEat uses the camera to read product barcodes and look up their nutrition.'}
-          </Text>
+          <Text style={styles.permTitle}>Camera access unavailable</Text>
+          <Text style={styles.permText}>Camera access is needed to scan a barcode.</Text>
         </View>
         <View style={styles.permFooter}>
-          <Button label={permissionAction.label} onPress={continueToScanner} />
-          <Button label="Not now" variant="ghost" onPress={() => navigation.goBack()} />
+          <Button label={actionLabel} onPress={act} />
+          <Button label="Go back" variant="ghost" onPress={() => navigation.goBack()} />
         </View>
       </SafeAreaView>
     );

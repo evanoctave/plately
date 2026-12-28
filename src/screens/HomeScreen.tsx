@@ -9,7 +9,7 @@
 //   macros       three columns with thin bars, no card scaffolding
 //   actions      Snap a meal (primary), search, barcode
 //   quick add    one-tap favorites / recents
-//   coach        EvoEat+ teaser once there's something to coach on
+//   coach        daily coaching once food is logged
 //   log          today's entries, animated in/out, long-press to remove
 //   water        hydration bar + quick adds
 //   micros       once at least one entry exists
@@ -20,6 +20,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Alert } from 'react-native';
 import Animated, { FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { Icon } from '../components/Icon';
+import * as ImagePicker from 'expo-image-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { format } from 'date-fns';
 
@@ -332,7 +333,6 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
   const today = dayKey(now);
   const goals = useSettings((s) => s.goals);
   const accent = useSettings((s) => s.accent);
-  const plusActive = useSettings((s) => s.plusActive);
   const { entries, totals, loading } = useDayLog(today);
   const { items: quickAddItems } = useQuickAdd();
 
@@ -478,6 +478,23 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
 
           <Tap
             style={styles.iconBtn}
+            onPress={() => {
+              void ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 })
+                .then((result) => {
+                  if (!result.canceled && result.assets[0]?.uri) {
+                    navigation.navigate('Analyze', { photoUri: result.assets[0].uri });
+                  }
+                })
+                .catch(() => Alert.alert('Photo library unavailable', 'Try opening your photo library again.'));
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Choose a meal photo from your library"
+          >
+            <Icon name="images" size={20} color={p.text} />
+          </Tap>
+
+          <Tap
+            style={styles.iconBtn}
             onPress={() => navigation.navigate('Search')}
             accessibilityRole="button"
             accessibilityLabel="Search for a food to add"
@@ -513,7 +530,7 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
         )}
 
         {/* Smart Coach teaser */}
-        {plusActive && foodEntries > 0 && (
+        {foodEntries > 0 && (
           <Tap
             onPress={() => navigation.navigate('Coach')}
             style={styles.coachRow}

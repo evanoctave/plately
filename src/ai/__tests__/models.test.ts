@@ -1,4 +1,4 @@
-import { AI_PROVIDERS, DEFAULT_MODELS, MODEL_OPTIONS } from '../types';
+import { AI_PROVIDERS, DEFAULT_MODELS, MODEL_OPTIONS, resolveAiModel } from '../types';
 
 describe('MODEL_OPTIONS', () => {
   it('offers at least one model for every provider', () => {
@@ -18,5 +18,13 @@ describe('MODEL_OPTIONS', () => {
       const ids = MODEL_OPTIONS[provider].map((o) => o.id);
       expect(new Set(ids).size).toBe(ids.length);
     }
+  });
+});
+
+describe('resolveAiModel', () => {
+  it('updates previously offered Gemini models and preserves custom models', () => {
+    expect(resolveAiModel('gemini', 'gemini-2.0-flash')).toBe(DEFAULT_MODELS.gemini);
+    expect(resolveAiModel('gemini', 'gemini-2.5-flash')).toBe(DEFAULT_MODELS.gemini);
+    expect(resolveAiModel('gemini', ' custom-vision-model ')).toBe('custom-vision-model');
   });
 });

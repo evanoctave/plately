@@ -8,11 +8,9 @@ import * as Haptics from 'expo-haptics';
 
 import { Card, SectionTitle } from '../components/Card';
 import { Button } from '../components/Button';
-import { PlusLock } from '../components/PlusLock';
 import { spacing, font, radius, alpha } from '../theme';
 import { EmptyState } from '../components/EmptyState';
 import { useSettings } from '../state/useSettings';
-import { usePlus } from '../state/usePlus';
 import { useDiaryRevision } from '../state/useDiary';
 import {
   addPhase,
@@ -25,29 +23,8 @@ import {
 import { PHASE_KINDS, buildPhaseGoals, phaseMeta } from '../utils/phases';
 import { fmtInt } from '../utils/format';
 import type { Goals } from '../data/nutrients';
-import type { RootStackScreenProps } from '../navigation/types';
 
-export function GoalPhasesScreen({ navigation }: RootStackScreenProps<'GoalPhases'>) {
-  const { active } = usePlus();
-  if (!active) {
-    return (
-      <PlusLock
-        icon="trend-up"
-        title="Goal phases"
-        description="Plan cut, maintain and bulk phases. Activate one and your daily macro targets update across the whole app."
-        highlights={[
-          'Cut, maintain and bulk presets',
-          'Targets derived from your maintenance goals',
-          'Switch phases in a single tap',
-        ]}
-        onSeePlus={() => navigation.navigate('PlatelyPlus')}
-      />
-    );
-  }
-  return <GoalPhases />;
-}
-
-function GoalPhases() {
+export function GoalPhasesScreen() {
   const p = useTheme();
   const accent = useSettings((s) => s.accent);
   const baseGoals = useSettings((s) => s.goals);
